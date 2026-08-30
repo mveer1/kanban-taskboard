@@ -1,32 +1,36 @@
-/* `--accent` resolves from the themed --col-* tokens via [data-status] below.
-   It is deliberately NOT set inline from ColumnDef.accent: an inline style wins
-   over any stylesheet rule, which would pin the column to the dark theme's
-   pastel and defeat light mode's deeper accents. */
-
-.column[data-status='new'] { --accent: var(--col-new); }
+/*
+ * `--accent` is resolved here per column from the `data-status` attribute, NOT
+ * as an inline style. An inline style beats every stylesheet, which would pin
+ * each column to the dark-theme pastel and make `[data-theme='light']` unable to
+ * override it.
+ */
+.column[data-status='new']    { --accent: var(--col-new); }
 .column[data-status='active'] { --accent: var(--col-active); }
-.column[data-status='hold'] { --accent: var(--col-hold); }
-.column[data-status='done'] { --accent: var(--col-done); }
+.column[data-status='hold']   { --accent: var(--col-hold); }
+.column[data-status='done']   { --accent: var(--col-done); }
 
 .column {
-  background: var(--surface-1);
-  border: 1px solid var(--border);
+  /* A lifted plane tinted with the column's own accent, so the cards read as
+     raised above it rather than floating on the page background. */
+  background: color-mix(in srgb, var(--accent) var(--col-surface-tint), var(--col-surface));
+  border: 1px solid color-mix(in srgb, var(--accent) var(--col-border-tint), var(--border));
   border-top: 2px solid var(--accent);
   border-radius: var(--r-md);
   padding: 11px;
   display: flex;
   flex-direction: column;
   min-height: 170px;
-  min-width: 0;
 }
 
 .column-head {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding-bottom: 9px;
-  margin-bottom: 9px;
-  border-bottom: 1px solid var(--border);
+  padding: 6px 8px;
+  margin: -4px -4px 9px;
+  background: color-mix(in srgb, var(--accent) var(--col-head-tint), var(--surface-2));
+  border: 1px solid color-mix(in srgb, var(--accent) 12%, transparent);
+  border-radius: var(--r-md);
 }
 
 .column-title {
@@ -43,8 +47,8 @@
   padding: 1px 8px;
   border-radius: var(--r-pill);
   color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 14%, transparent);
-  border: 1px solid color-mix(in srgb, var(--accent) 28%, transparent);
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 34%, transparent);
   /* Pushes everything after it to the right edge. On the count rather than on
      .column-points, because points are hidden at zero — anchoring to an element
      that may not render would move the + button to the left. */
@@ -115,30 +119,63 @@
   gap: 9px;
   flex: 1;
   min-height: 40px;
-  min-width: 0;
+}
+/* `display: flex` above outranks the UA stylesheet's `[hidden] { display: none }`,
+   so the collapsed state has to be re-asserted here. */
+.column-list[hidden] {
+  display: none;
 }
 .column-list[data-density='compact'] {
   gap: 6px;
 }
 
-@media (max-width: 767px) {
-  .column {
-    width: 100%;
-    padding: 10px;
-  }
+/* ---------- collapse ---------- */
 
-  .column-head {
-    min-height: 40px;
-    margin-bottom: 8px;
-    padding-bottom: 8px;
-  }
+.column[data-collapsed='true'] {
+  /* A collapsed column is a single header row, so the min-height that reserves
+     space for cards has to go — otherwise collapsing saves almost nothing. */
+  min-height: 0;
+}
 
-  .column-add {
-    width: 40px;
-    height: 40px;
-    margin: -1px 0;
-    font-size: 1.1rem;
-  }
+.column[data-collapsed='true'] .column-head {
+  margin-bottom: -4px;
+}
+
+.column-collapse {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  flex-shrink: 0;
+  border: 1px solid transparent;
+  border-radius: var(--r-sm);
+  background: none;
+  color: var(--text-faint);
+}
+
+.column-collapse:hover:not(:disabled) {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 34%, transparent);
+}
+
+.column-collapse .caret {
+  font-size: 0.6rem;
+  transform: rotate(-90deg);
+  transition: transform 0.16s var(--ease-out, ease);
+}
+.column-collapse.open .caret {
+  transform: rotate(0deg);
+}
+
+/* ---------- overflow menu ---------- */
+
+/* Pointer devices get the context menu, which is richer and does not cost a
+   permanent control in the header. Touch has no right-click, so the button
+   appears only at the mobile breakpoint. */
+.column-more {
+  display: none;
 }
 
 /* ---------- SortableJS states ---------- */
@@ -153,5 +190,40 @@
 }
 .sortable-drag {
   opacity: 0.95;
-  box-shadow: var(--shadow-drag);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+}
+
+/* ---------- mobile ---------- */
+
+@media (max-width: 640px) {
+  .column-more {
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    flex-shrink: 0;
+    font-size: 0.9rem;
+    line-height: 1;
+    border: 1px solid transparent;
+    border-radius: var(--r-sm);
+    background: none;
+    color: var(--text-faint);
+  }
+
+  /* Headers are the primary control on a phone, so they get a taller hit area. */
+  .column-head {
+    padding: 9px 8px;
+  }
+
+  .column-collapse {
+    width: 24px;
+    height: 24px;
+  }
+
+  /* The + button is redundant next to the top bar's "+ Story" on a narrow
+     screen, and it crowds the count and the two new controls. */
+  .column-add {
+    display: none;
+  }
 }

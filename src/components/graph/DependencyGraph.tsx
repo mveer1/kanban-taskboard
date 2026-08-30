@@ -160,13 +160,9 @@ export function DependencyGraph({ board, stories }: { board: Board; stories: Sto
       .attr('stroke', (d) => d.color)
       .attr('stroke-width', (d) => (d.status === 'done' ? 3 : 0));
 
-    node
-      .append('text')
-      .text((d) => d.id)
-      .attr('y', (d) => -d.radius - 9)
-      .attr('text-anchor', 'middle')
-      .attr('class', 'graph-id');
-
+    // Only the title is labelled. The id used to sit above the node, but it is a
+    // primary key, not a name — and the title directly below already identifies
+    // the node to the reader.
     node
       .append('text')
       .text((d) => (d.title.length > 28 ? `${d.title.slice(0, 28)}…` : d.title))
@@ -174,7 +170,7 @@ export function DependencyGraph({ board, stories }: { board: Board; stories: Sto
       .attr('text-anchor', 'middle')
       .attr('class', 'graph-title');
 
-    node.append('title').text((d) => `${d.id} · ${d.title}`);
+    node.append('title').text((d) => d.title);
 
     node.call(
       d3

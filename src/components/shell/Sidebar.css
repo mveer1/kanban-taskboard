@@ -1,9 +1,7 @@
 .sidebar {
   width: var(--sidebar-w);
   flex-shrink: 0;
-  background: var(--chrome-bg);
-  backdrop-filter: blur(20px) saturate(180%);
-  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  background: var(--surface-1);
   border-right: 1px solid var(--border);
   display: flex;
   flex-direction: column;
@@ -118,7 +116,7 @@
   align-items: center;
   justify-content: center;
   border-radius: 50%;
-  color: var(--on-pastel);
+  color: #17171a;
   font-weight: 700;
   flex-shrink: 0;
   letter-spacing: 0.02em;
@@ -152,11 +150,5 @@
   }
   .nav-item {
     justify-content: center;
-  }
-}
-
-@media (max-width: 767px) {
-  .sidebar {
-    display: none;
   }
 }

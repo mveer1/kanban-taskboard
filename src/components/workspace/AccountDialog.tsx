@@ -46,13 +46,10 @@ export function AccountDialog() {
     <Modal open onClose={close} title="Account" size="md">
       <dl className="account-facts">
         <dt>Signed in as</dt>
-        <dd>{user.displayName || user.email || (user.isAnonymous ? 'Guest' : user.uid)}</dd>
+        <dd>{user.displayName || user.email || (user.isAnonymous ? 'Guest' : 'Signed in')}</dd>
 
         <dt>Email</dt>
         <dd>{user.email ?? <span className="account-none">none — guest session</span>}</dd>
-
-        <dt>User id</dt>
-        <dd className="mono account-uid">{user.uid}</dd>
       </dl>
 
       {user.isAnonymous ? (

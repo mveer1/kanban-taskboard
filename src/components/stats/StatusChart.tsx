@@ -1,6 +1,5 @@
 import { Doughnut } from 'react-chartjs-2';
 import { COLUMNS } from '@/config/columns';
-import { statusColors } from './chartSetup';
 import type { BoardStats } from '@/store/selectors';
 
 /** Story distribution across the four columns. */
@@ -10,7 +9,7 @@ export function StatusChart({ stats }: { stats: BoardStats }) {
     datasets: [
       {
         data: COLUMNS.map((c) => stats.byStatus[c.id]),
-        backgroundColor: statusColors(),
+        backgroundColor: COLUMNS.map((c) => c.accent),
         borderColor: 'transparent',
         borderWidth: 0,
         hoverOffset: 6,

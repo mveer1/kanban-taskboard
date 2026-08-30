@@ -1,26 +1,10 @@
-import type { Status, Task } from '@/types/board';
-import { STATUS_CYCLE, COLUMN_BY_ID } from '@/config/columns';
+import type { Task } from '@/types/board';
 import { useBoardStore } from '@/store/BoardContext';
 import { useUi } from '@/store/UiContext';
 import { useTaskMenu } from '@/components/cards/useItemMenus';
+import { StatusToggle } from '@/components/ui/StatusToggle';
 import { DueChip, EstimateChip, PriorityChip, TagList } from '@/components/ui/Badges';
 import './TaskRow.css';
-
-/** Checkbox that advances through new -> active -> hold -> done. */
-function StatusToggle({ status, onAdvance }: { status: Status; onAdvance: (s: Status) => void }) {
-  const next = STATUS_CYCLE[(STATUS_CYCLE.indexOf(status) + 1) % STATUS_CYCLE.length];
-  return (
-    <button
-      className={`status-toggle ${status}`}
-      title={`${COLUMN_BY_ID[status].title} — click for ${COLUMN_BY_ID[next].title}`}
-      aria-label={`Status: ${status}`}
-      onClick={(e) => {
-        e.stopPropagation();
-        onAdvance(next);
-      }}
-    />
-  );
-}
 
 export function TaskRow({ task }: { task: Task }) {
   const { advanceTask, canEdit } = useBoardStore();
@@ -42,7 +26,6 @@ export function TaskRow({ task }: { task: Task }) {
         {task.description ? <div className="task-desc">{task.description}</div> : null}
 
         <div className="row wrap task-meta">
-          <span className="sid">{task.id}</span>
           <PriorityChip priority={task.priority} />
           <TagList tags={task.tags} max={2} />
           <EstimateChip estimate={task.estimate} />

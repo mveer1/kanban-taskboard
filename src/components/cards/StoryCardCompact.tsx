@@ -1,7 +1,6 @@
 import type { Story } from '@/types/board';
 import {
   blockerIds,
-  dueState,
   findProject,
   storyProgress,
   tasksOfStory,
@@ -16,8 +15,8 @@ import './StoryCard.css';
 /**
  * VIEW 1 of 3 — compact tile.
  *
- * Dense single-glance summary: project color bar, id, one-line title, priority
- * dot, task count, and a thin progress bar. Click opens the detail modal;
+ * Dense single-glance summary: project color bar, priority dot, one-line title,
+ * task count, and a thin progress bar. Click opens the detail modal;
  * right-click opens the same action menu the other two views use.
  */
 export function StoryCardCompact({ story }: { story: Story }) {
@@ -29,7 +28,6 @@ export function StoryCardCompact({ story }: { story: Story }) {
   const progress = storyProgress(board, story.id);
   const blocked = story.status !== 'done' && blockerIds(board, story.id).length > 0;
   const taskCount = tasksOfStory(board, story.id).length;
-  const dueStatus = dueState(story.due, story.status);
 
   return (
     <article
@@ -42,29 +40,22 @@ export function StoryCardCompact({ story }: { story: Story }) {
     >
       <div className="compact-top">
         <ProjectBar project={project} />
-        <span className="sid">{story.id}</span>
         <PriorityDot priority={story.priority} />
         <h3 className="compact-title">{story.title}</h3>
       </div>
 
       <div className="compact-meta">
         {taskCount > 0 ? (
-          <span className="compact-tasks">
-            {progress.done}/{progress.total} tasks
-          </span>
-        ) : (
-          <span className="compact-tasks">0 tasks</span>
-        )}
-        {taskCount > 0 ? (
           <ProgressBar
             done={progress.done}
             total={progress.total}
             accent={project?.color}
           />
-        ) : null}
+        ) : (
+          <span className="sid">no tasks</span>
+        )}
         <DueChip due={story.due} status={story.status} />
-        {blocked ? <span className="compact-block" title="Blocked">Blocked</span> : null}
-        {dueStatus === 'over' ? <span className="compact-overdue">Overdue</span> : null}
+        {blocked ? <span className="compact-block" title="Blocked">⚠</span> : null}
       </div>
     </article>
   );

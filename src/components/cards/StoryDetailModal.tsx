@@ -9,11 +9,11 @@ import {
   findProject,
   findStory,
   storyProgress,
+  storyTitle,
   tasksOfStory,
 } from '@/store/selectors';
 import { useBoard, useBoardStore } from '@/store/BoardContext';
 import { useUi } from '@/store/UiContext';
-import { useSticky } from '@/hooks/useSticky';
 import { useStoryMenu } from './useItemMenus';
 import { Modal } from '@/components/ui/Modal';
 import { PriorityChip, ProjectTag, TagList } from '@/components/ui/Badges';
@@ -34,8 +34,7 @@ export function StoryDetailModal() {
   const { moveStory, canEdit } = useBoardStore();
   const { requestDeleteStory } = useStoryMenu();
 
-  // Sticky so the record survives the exit animation, after the id is cleared.
-  const story = useSticky(ui.detailStoryId ? findStory(board, ui.detailStoryId) : undefined);
+  const story = ui.detailStoryId ? findStory(board, ui.detailStoryId) : undefined;
   if (!story) return null;
 
   const project = findProject(board, story.project);
@@ -49,9 +48,7 @@ export function StoryDetailModal() {
     <Modal
       open
       size="lg"
-      variant="drawer"
       onClose={ui.closeDetail}
-      onSubmit={ui.closeDetail}
       title={
         <>
           <span className="sid">{story.id}</span>
@@ -64,7 +61,9 @@ export function StoryDetailModal() {
           <PriorityChip priority={story.priority} />
           <span className={`status-pill ${story.status}`}>{COLUMN_BY_ID[story.status].title}</span>
           {blockers.length > 0 ? (
-            <span className="detail-blocked">⚠ Blocked by {blockers.join(', ')}</span>
+            <span className="detail-blocked">
+              ⚠ Blocked by {blockers.map((id) => `“${storyTitle(board, id)}”`).join(', ')}
+            </span>
           ) : null}
         </span>
       }
@@ -181,7 +180,7 @@ export function StoryDetailModal() {
                 <button
                   key={`${l.direction}-${l.type}-${l.otherId}`}
                   className="detail-link"
-                  onClick={() => ui.openDetail(l.otherId)}
+                  onClick={() => ui.focusStory(l.otherId)}
                 >
                   <span
                     className="detail-link-dot"

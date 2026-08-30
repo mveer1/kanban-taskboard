@@ -38,7 +38,7 @@
 .detail-fields dt { margin-bottom: 3px; }
 .detail-fields dd { font-size: 0.76rem; }
 
-@media (max-width: 620px) {
+@media (max-width: 640px) {
   .detail-fields { grid-template-columns: repeat(2, 1fr); }
 }
 

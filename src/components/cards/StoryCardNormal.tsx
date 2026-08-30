@@ -3,10 +3,10 @@ import { LINK_BY_TYPE } from '@/config/links';
 import {
   allLinks,
   blockerIds,
-  dueState,
   findProject,
   findStory,
   storyProgress,
+  storyTitle,
   tasksOfStory,
 } from '@/store/selectors';
 import { useBoard, useBoardStore } from '@/store/BoardContext';
@@ -43,18 +43,7 @@ export function StoryCardNormal({ story }: { story: Story }) {
   const tasks = tasksOfStory(board, story.id);
   const blockers = story.status === 'done' ? [] : blockerIds(board, story.id);
   const links = allLinks(board, story);
-  const blockingInbound = links.filter(
-    (link) =>
-      link.direction === 'in' &&
-      LINK_BY_TYPE[link.type]?.blocking &&
-      findStory(board, link.otherId)?.status !== 'done',
-  );
-  const blockingOutbound = links.filter(
-    (link) => link.direction === 'out' && LINK_BY_TYPE[link.type]?.blocking,
-  );
-  const secondaryLinks = links.filter((link) => !LINK_BY_TYPE[link.type]?.blocking);
   const expanded = ui.isExpanded(story.id);
-  const dueStatus = dueState(story.due, story.status);
 
   return (
     <article
@@ -64,7 +53,6 @@ export function StoryCardNormal({ story }: { story: Story }) {
     >
       <div className="card-body" data-drag-handle onClick={() => ui.openDetail(story.id)}>
         <div className="row wrap card-badges">
-          <span className="sid">{story.id}</span>
           <ProjectTag project={project} />
           <PriorityChip priority={story.priority} />
         </div>
@@ -73,65 +61,11 @@ export function StoryCardNormal({ story }: { story: Story }) {
 
         {story.description ? <p className="card-desc">{story.description}</p> : null}
 
-        {dueStatus || blockingInbound.length > 0 || blockingOutbound.length > 0 ? (
-          <div className={`card-attention${dueStatus === 'over' ? ' overdue' : ''}`}>
-            {dueStatus ? (
-              <div className="attention-item">
-                <span className="attention-label">Deadline</span>
-                <DueChip due={story.due} status={story.status} />
-              </div>
-            ) : null}
-
-            {blockingInbound.length > 0 ? (
-              <div className="attention-item attention-links">
-                <span className="attention-label">Blocked by</span>
-                {blockingInbound.map((link) => {
-                  const other = findStory(board, link.otherId);
-                  return (
-                    <button
-                      className="link-target"
-                      key={`blocked-by-${link.otherId}`}
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        ui.focusStory(link.otherId);
-                      }}
-                    >
-                      {link.otherId} · {other?.title ?? '(missing story)'}
-                    </button>
-                  );
-                })}
-              </div>
-            ) : null}
-
-            {blockingOutbound.length > 0 ? (
-              <div className="attention-item attention-links">
-                <span className="attention-label">Blocks</span>
-                {blockingOutbound.map((link) => {
-                  const other = findStory(board, link.otherId);
-                  return (
-                    <button
-                      className="link-target"
-                      key={`blocks-${link.otherId}`}
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        ui.focusStory(link.otherId);
-                      }}
-                    >
-                      {link.otherId} · {other?.title ?? '(missing story)'}
-                    </button>
-                  );
-                })}
-              </div>
-            ) : null}
-          </div>
-        ) : null}
-
-        {story.tags?.length || story.estimate ? (
-          <div className="row wrap card-meta">
-            <TagList tags={story.tags} max={3} />
-            <EstimateChip estimate={story.estimate} />
-          </div>
-        ) : null}
+        <div className="row wrap card-meta">
+          <TagList tags={story.tags} max={3} />
+          <EstimateChip estimate={story.estimate} />
+          <DueChip due={story.due} status={story.status} />
+        </div>
 
         {tasks.length > 0 ? (
           <div className="card-progress">
@@ -139,22 +73,25 @@ export function StoryCardNormal({ story }: { story: Story }) {
           </div>
         ) : null}
 
-        {secondaryLinks.length > 0 ? (
+        {links.length > 0 ? (
           <div className="card-links">
-            {secondaryLinks.map((link) => {
-              const other = findStory(board, link.otherId);
+            {links.map((l) => {
+              const other = findStory(board, l.otherId);
+              const gating =
+                l.direction === 'in' &&
+                LINK_BY_TYPE[l.type]?.blocking &&
+                other?.status !== 'done';
               return (
-                <div className="link-row" key={`${link.direction}-${link.type}-${link.otherId}`}>
-                  <span className="link-kind">{link.label}</span>
+                <div className="link-row" key={`${l.direction}-${l.type}-${l.otherId}`}>
+                  <span className="link-kind">{l.label}</span>
                   <button
-                    className={`link-target${other?.status === 'done' ? ' done' : ''}`}
+                    className={`link-target${other?.status === 'done' ? ' done' : gating ? ' gating' : ''}`}
                     onClick={(e) => {
                       e.stopPropagation();
-                      ui.focusStory(link.otherId);
+                      ui.focusStory(l.otherId);
                     }}
                   >
-                    {link.otherId}
-                    {other ? ` · ${other.title}` : ' (missing)'}
+                    {other ? other.title : 'Unknown story'}
                   </button>
                 </div>
               );
@@ -164,7 +101,7 @@ export function StoryCardNormal({ story }: { story: Story }) {
 
         {blockers.length > 0 ? (
           <div className="card-blocked">
-            <BlockedBadge blockers={blockers} />
+            <BlockedBadge blockers={blockers.map((id) => storyTitle(board, id))} />
           </div>
         ) : null}
       </div>
@@ -176,9 +113,7 @@ export function StoryCardNormal({ story }: { story: Story }) {
           disabled={tasks.length === 0}
         >
           <span className={`caret${expanded ? ' open' : ''}`}>▶</span>
-          {tasks.length > 0
-            ? `${tasks.length} task${tasks.length > 1 ? 's' : ''} · ${progress.done} complete`
-            : '0 tasks'}
+          {tasks.length > 0 ? `${tasks.length} task${tasks.length > 1 ? 's' : ''}` : 'No tasks'}
         </button>
 
         <span className="spacer" />

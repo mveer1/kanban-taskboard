@@ -23,11 +23,6 @@
   overflow-wrap: anywhere;
 }
 
-.account-uid {
-  font-size: 0.68rem;
-  color: var(--text-dim);
-}
-
 .account-none {
   color: var(--text-faint);
   font-style: italic;

@@ -7,6 +7,7 @@ import {
   type ReactNode,
 } from 'react';
 import type { Filters, Priority, Status } from '@/types/board';
+import { STATUS_ORDER } from '@/config/columns';
 import { EMPTY_FILTERS } from './selectors';
 
 /**
@@ -34,7 +35,6 @@ export interface TaskEditorTarget {
 
 interface UiContextValue {
   filters: Filters;
-  setFilters(filters: Filters): void;
   setSearch(q: string): void;
   toggleProject(id: string): void;
   togglePriority(p: Priority): void;
@@ -45,6 +45,16 @@ interface UiContextValue {
   isExpanded(storyId: string): boolean;
   toggleExpanded(storyId: string): void;
   setAllExpanded(ids: string[], value: boolean): void;
+
+  /**
+   * Board columns collapsed to just their header. Lives here rather than in the
+   * Column component so the choice survives switching to another view and back,
+   * and so "expand all" can reach every column at once.
+   */
+  collapsedColumns: Record<string, boolean>;
+  isColumnCollapsed(status: Status): boolean;
+  toggleColumnCollapsed(status: Status): void;
+  setAllColumnsCollapsed(value: boolean): void;
 
   detailStoryId: string | null;
   openDetail(storyId: string): void;
@@ -68,6 +78,10 @@ interface UiContextValue {
   membersOpen: boolean;
   setMembersOpen(open: boolean): void;
 
+  /** Rename, leave, and delete workspaces. Also workspace-backends only. */
+  workspaceManagerOpen: boolean;
+  setWorkspaceManagerOpen(open: boolean): void;
+
   /** Account dialog — sign-out and upgrading a guest session. */
   accountOpen: boolean;
   setAccountOpen(open: boolean): void;
@@ -87,12 +101,14 @@ function toggleIn<T>(list: T[], value: T): T[] {
 export function UiProvider({ children }: { children: ReactNode }) {
   const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  const [collapsedColumns, setCollapsedColumns] = useState<Record<string, boolean>>({});
   const [detailStoryId, setDetailStoryId] = useState<string | null>(null);
   const [storyEditor, setStoryEditor] = useState<StoryEditorTarget | null>(null);
   const [taskEditor, setTaskEditor] = useState<TaskEditorTarget | null>(null);
   const [projectEditorOpen, setProjectEditorOpen] = useState(false);
   const [tagEditorOpen, setTagEditorOpen] = useState(false);
   const [membersOpen, setMembersOpen] = useState(false);
+  const [workspaceManagerOpen, setWorkspaceManagerOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   const [focusedStoryId, setFocusedStoryId] = useState<string | null>(null);
 
@@ -105,7 +121,6 @@ export function UiProvider({ children }: { children: ReactNode }) {
   const value = useMemo<UiContextValue>(
     () => ({
       filters,
-      setFilters,
       setSearch: (search) => setFilters((f) => ({ ...f, search })),
       toggleProject: (id) =>
         setFilters((f) => ({ ...f, projects: toggleIn(f.projects, id) })),
@@ -119,6 +134,15 @@ export function UiProvider({ children }: { children: ReactNode }) {
       toggleExpanded: (id) => setExpanded((e) => ({ ...e, [id]: !e[id] })),
       setAllExpanded: (ids, value) =>
         setExpanded(value ? Object.fromEntries(ids.map((id) => [id, true])) : {}),
+
+      collapsedColumns,
+      isColumnCollapsed: (status) => collapsedColumns[status] ?? false,
+      toggleColumnCollapsed: (status) =>
+        setCollapsedColumns((c) => ({ ...c, [status]: !c[status] })),
+      setAllColumnsCollapsed: (value) =>
+        setCollapsedColumns(
+          value ? Object.fromEntries(STATUS_ORDER.map((s) => [s, true])) : {},
+        ),
 
       detailStoryId,
       openDetail: setDetailStoryId,
@@ -141,6 +165,9 @@ export function UiProvider({ children }: { children: ReactNode }) {
       membersOpen,
       setMembersOpen,
 
+      workspaceManagerOpen,
+      setWorkspaceManagerOpen,
+
       accountOpen,
       setAccountOpen,
 
@@ -148,7 +175,7 @@ export function UiProvider({ children }: { children: ReactNode }) {
       focusStory,
       clearFocus: () => setFocusedStoryId(null),
     }),
-    [filters, expanded, detailStoryId, storyEditor, taskEditor, projectEditorOpen, tagEditorOpen, membersOpen, accountOpen, focusedStoryId, focusStory],
+    [filters, expanded, collapsedColumns, detailStoryId, storyEditor, taskEditor, projectEditorOpen, tagEditorOpen, membersOpen, workspaceManagerOpen, accountOpen, focusedStoryId, focusStory],
   );
 
   return <UiContext.Provider value={value}>{children}</UiContext.Provider>;

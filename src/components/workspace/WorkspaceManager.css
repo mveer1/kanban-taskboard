@@ -1,0 +1,138 @@
+.wm-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.wm-item {
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  padding: 9px 11px;
+}
+
+/* The workspace you are in is the one you are most likely acting on. */
+.wm-item.on {
+  border-color: color-mix(in srgb, var(--col-new) 40%, var(--border));
+  background: color-mix(in srgb, var(--col-new) 7%, var(--surface-2));
+}
+
+.wm-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.wm-identity {
+  flex: 1;
+  min-width: 0;
+}
+
+.wm-name {
+  display: block;
+  font-size: 0.82rem;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wm-sub {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 4px;
+}
+
+.wm-members {
+  font-size: 0.64rem;
+  color: var(--text-faint);
+}
+
+.wm-current {
+  font-size: 0.62rem;
+  color: var(--col-new);
+}
+
+.wm-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.wm-input {
+  width: 100%;
+  font-size: 0.8rem;
+}
+
+/* ---------- destructive confirmation ---------- */
+
+.wm-danger {
+  margin-top: 9px;
+  padding: 10px;
+  border: 1px solid color-mix(in srgb, var(--high) 35%, transparent);
+  border-radius: var(--r-sm);
+  background: color-mix(in srgb, var(--high) 8%, transparent);
+}
+
+.wm-danger p {
+  margin: 0 0 9px;
+  font-size: 0.72rem;
+  color: var(--text-dim);
+  line-height: 1.5;
+}
+
+.wm-confirm-label {
+  display: block;
+  font-size: 0.66rem;
+  color: var(--text-dim);
+  margin-bottom: 5px;
+}
+
+.wm-confirm-label code {
+  font-family: var(--mono);
+  color: var(--text);
+}
+
+.wm-confirm-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.wm-confirm-row .wm-input {
+  flex: 1;
+}
+
+.wm-empty {
+  font-size: 0.75rem;
+  color: var(--text-faint);
+}
+
+.wm-foot {
+  margin-top: 14px;
+}
+
+@media (max-width: 640px) {
+  /* Stacked, so the action buttons get a full-width row and stay tappable. */
+  .wm-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .wm-actions {
+    justify-content: flex-end;
+  }
+
+  .wm-confirm-row {
+    flex-wrap: wrap;
+  }
+
+  .wm-confirm-row .wm-input {
+    flex-basis: 100%;
+  }
+}

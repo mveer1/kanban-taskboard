@@ -1,0 +1,250 @@
+/*
+ * The Tasks view: one narrow column, centred.
+ *
+ * The width cap is the whole point of this view — a full-width row forces the
+ * eye to travel from a title on the left to a due date on the right, which is
+ * exactly the scanning cost the board already has.
+ */
+
+.story-list-view {
+  max-width: 760px;
+  margin: 0 auto;
+}
+
+.sl-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  margin: 10px 0 6px;
+}
+
+.sl-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.7rem;
+  color: var(--text-dim);
+  cursor: pointer;
+}
+
+.sl-toggle-count {
+  font-size: 0.62rem;
+  padding: 1px 6px;
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--text-faint);
+}
+
+/* ---------- groups ---------- */
+
+.sl-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.sl-group[data-status='new'] { --accent: var(--col-new); }
+.sl-group[data-status='active'] { --accent: var(--col-active); }
+.sl-group[data-status='hold'] { --accent: var(--col-hold); }
+.sl-group[data-status='done'] { --accent: var(--col-done); }
+
+.sl-group-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 10px;
+  background: color-mix(in srgb, var(--accent) var(--col-head-tint), var(--surface-2));
+  border: 1px solid color-mix(in srgb, var(--accent) var(--col-border-tint), var(--border));
+  border-radius: var(--r-md);
+  margin-bottom: 7px;
+}
+
+.sl-group-head:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) calc(var(--col-head-tint) + 6%), var(--surface-2));
+  border-color: color-mix(in srgb, var(--accent) 30%, var(--border));
+}
+
+.sl-group-title {
+  font-size: 0.7rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--accent);
+  margin-right: auto;
+}
+
+.sl-group-count {
+  font-size: 0.64rem;
+  font-weight: 600;
+  padding: 1px 8px;
+  border-radius: var(--r-pill);
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 34%, transparent);
+}
+
+/* Collapsed points right, expanded points down. */
+.sl-group-head .caret {
+  font-size: 0.6rem;
+  color: var(--text-faint);
+  transform: rotate(-90deg);
+  transition: transform 0.16s var(--ease-out, ease);
+}
+.sl-group-head.open .caret {
+  transform: rotate(0deg);
+}
+
+/* ---------- rows ---------- */
+
+.sl-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.sl-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 11px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+}
+
+.sl-row:hover {
+  background: var(--card-hover);
+  border-color: var(--border-strong);
+}
+
+.sl-row.done .sl-title {
+  color: var(--text-faint);
+  text-decoration: line-through;
+}
+
+/* The title fills the row so the whole middle is a click target. */
+.sl-open {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+}
+.sl-open:hover:not(:disabled) {
+  background: none;
+}
+
+.sl-title {
+  display: block;
+  font-size: 0.82rem;
+  color: var(--text);
+  line-height: 1.35;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sl-meta {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.sl-blocked {
+  font-size: 0.72rem;
+  color: var(--high);
+}
+
+/* ---------- task count / expander ---------- */
+
+.sl-caret {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  padding: 2px 5px;
+  background: none;
+  border: 1px solid transparent;
+  border-radius: var(--r-sm);
+  color: var(--text-faint);
+}
+
+.sl-caret.placeholder {
+  /* Reserves the expander's footprint so titles line up down the column. */
+  width: 44px;
+  pointer-events: none;
+}
+
+.sl-caret:hover:not(:disabled) {
+  color: var(--text);
+  border-color: var(--border);
+  background: var(--surface-2);
+}
+
+.sl-count {
+  font-size: 0.64rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.sl-caret .caret {
+  font-size: 0.6rem;
+  transition: transform 0.16s var(--ease-out, ease);
+}
+.sl-caret.open .caret {
+  transform: rotate(180deg);
+}
+
+/* Indented under the parent row so the nesting is unambiguous. */
+.sl-tasks {
+  margin: 5px 0 9px 28px;
+  padding-left: 11px;
+  border-left: 1px solid var(--border);
+}
+
+/* ---------- empty states ---------- */
+
+.sl-empty {
+  font-size: 0.7rem;
+  color: var(--text-faint);
+  font-style: italic;
+  padding: 6px 11px;
+}
+
+.sl-none {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 48px 12px;
+  color: var(--text-dim);
+  font-size: 0.8rem;
+}
+
+/* ---------- mobile ---------- */
+
+@media (max-width: 640px) {
+  /*
+   * Chips are the first thing to go: on a 360px screen the title is what you
+   * are scanning for, and three chips beside it leave no room for it. Project
+   * and priority stay reachable in the detail modal; the due date stays because
+   * it is the one field that changes what you do next.
+   */
+  .sl-row {
+    gap: 7px;
+    padding: 10px 9px;
+  }
+
+  .sl-meta .tag,
+  .sl-meta .prio {
+    display: none;
+  }
+
+  .sl-caret.placeholder {
+    display: none;
+  }
+}

@@ -1,5 +1,4 @@
 import { useMemo, useState } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
 import { useBoardStore } from './store/BoardContext';
 import { UiProvider, useUi } from './store/UiContext';
 import { useWorkspaces } from './store/WorkspaceContext';
@@ -9,10 +8,11 @@ import { SetupScreen } from './auth/SetupScreen';
 import { backendReady, isFirebaseBackend } from './data/backend';
 import { filterStories } from './store/selectors';
 import { useHotkeys, type Hotkey } from './hooks/useHotkeys';
-import { useAppearance } from './hooks/useAppearance';
 import { Sidebar, type View } from './components/shell/Sidebar';
+import { BottomNav } from './components/shell/BottomNav';
 import { TopBar } from './components/shell/TopBar';
 import { BoardView } from './components/board/Board';
+import { StoryListView } from './components/tasks/StoryListView';
 import { StatsPanel } from './components/stats/StatsPanel';
 import { InsightsView } from './components/stats/InsightsView';
 import { SettingsPage } from './components/settings/SettingsPage';
@@ -22,12 +22,13 @@ import { TaskEditor } from './components/editors/TaskEditor';
 import { ProjectEditor } from './components/editors/ProjectEditor';
 import { TagEditor } from './components/editors/TagEditor';
 import { MembersDialog } from './components/workspace/MembersDialog';
+import { WorkspaceManager } from './components/workspace/WorkspaceManager';
 import { AccountDialog } from './components/workspace/AccountDialog';
-import { CommandPalette, type PaletteAction } from './components/ui/CommandPalette';
 import './App.css';
 
 const VIEW_META: Record<View, { title: string; subtitle: string }> = {
   board: { title: 'Board', subtitle: 'Projects → Stories → Tasks' },
+  tasks: { title: 'Tasks', subtitle: 'A simple list of everything' },
   insights: { title: 'Insights', subtitle: 'Progress metrics and story dependencies' },
   settings: { title: 'Settings', subtitle: 'Preferences, appearance, and data' },
 };
@@ -36,15 +37,9 @@ const VIEW_META: Record<View, { title: string; subtitle: string }> = {
 function Splash({ message, error }: { message: string; error?: boolean }) {
   return (
     <div className={`splash${error ? ' error' : ''}`}>
-      <motion.div
-        initial={{ opacity: 0, y: 6 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ type: 'spring', bounce: 0, duration: 0.5 }}
-      >
-        {!error && <div className="splash-mark">TB</div>}
+      <div>
         <h1>{error ? 'Could not load the board' : 'Task Board'}</h1>
         <p>{message}</p>
-        {!error && <div className="splash-dots"><span /><span /><span /></div>}
         {error && !isFirebaseBackend ? (
           <p className="splash-hint">
             Start the API with <code>npm run dev</code> from the <code>taskboard</code> folder.
@@ -55,7 +50,7 @@ function Splash({ message, error }: { message: string; error?: boolean }) {
             Check that Cloud Firestore is enabled and <code>firestore.rules</code> is deployed.
           </p>
         ) : null}
-      </motion.div>
+      </div>
     </div>
   );
 }
@@ -65,16 +60,11 @@ function Shell() {
   const store = useBoardStore();
   const ui = useUi();
   const [view, setView] = useState<View>('board');
-  const [paletteOpen, setPaletteOpen] = useState(false);
 
   const board = store.board!;
   const settings = store.settings!;
   const visible = filterStories(board, ui.filters);
   const canEdit = store.canEdit;
-
-  // Applied here, not in SettingsPage — Shell is always mounted, so the saved
-  // theme survives a reload without visiting Settings.
-  useAppearance(settings.appearance);
 
   const hotkeys = useMemo<Hotkey[]>(
     () => [
@@ -93,16 +83,10 @@ function Shell() {
         description: 'Focus search',
         run: () => document.getElementById('board-search')?.focus(),
       },
-      {
-        key: 'k',
-        description: 'Open command palette',
-        ctrlOrMeta: true,
-        run: () => setPaletteOpen(true),
-      },
       { key: 'b', description: 'Go to Board', run: () => setView('board') },
+      { key: 'k', description: 'Go to Tasks (simple list)', run: () => setView('tasks') },
       { key: 'g', description: 'Go to Insights (graph)', run: () => setView('insights') },
       { key: ',', description: 'Go to Settings', run: () => setView('settings') },
-      { key: '?', description: 'Show keyboard shortcuts', run: () => setView('settings') },
       { key: 'p', description: 'Manage projects', run: () => ui.setProjectEditorOpen(true) },
       { key: 'l', description: 'Manage tags (labels)', run: () => ui.setTagEditorOpen(true) },
       {
@@ -122,6 +106,7 @@ function Shell() {
           ui.setProjectEditorOpen(false);
           ui.setTagEditorOpen(false);
           ui.setMembersOpen(false);
+          ui.setWorkspaceManagerOpen(false);
           ui.setAccountOpen(false);
         },
       },
@@ -130,16 +115,6 @@ function Shell() {
   );
 
   useHotkeys(hotkeys, settings.shortcuts.enabled);
-
-  const paletteActions: PaletteAction[] = [
-    { id: 'search', label: 'Search stories', hint: '/', run: () => document.getElementById('board-search')?.focus() },
-    { id: 'create', label: 'Create story', hint: 'N', run: () => canEdit && ui.openStoryEditor({}) },
-    { id: 'board', label: 'Go to Board', hint: 'B', run: () => setView('board') },
-    { id: 'insights', label: 'Go to Insights', hint: 'G', run: () => setView('insights') },
-    { id: 'projects', label: 'Go to Projects', hint: 'P', run: () => ui.setProjectEditorOpen(true) },
-    { id: 'tags', label: 'Go to Tags', hint: 'L', run: () => ui.setTagEditorOpen(true) },
-    { id: 'shortcuts', label: 'Show keyboard shortcuts', hint: ',', run: () => setView('settings') },
-  ];
 
   return (
     <div className="app">
@@ -159,9 +134,8 @@ function Shell() {
           saveState={store.saveState}
           saveErrors={store.saveErrors}
           onOpenSettings={() => setView('settings')}
-          onReload={store.saveNow}
           actions={
-            view === 'board' ? (
+            view === 'board' || view === 'tasks' ? (
               <>
                 <button className="primary" onClick={() => ui.openStoryEditor({})}>
                   + Story
@@ -190,28 +164,23 @@ function Shell() {
             </>
           ) : null}
 
+          {view === 'tasks' ? <StoryListView /> : null}
           {view === 'insights' ? <InsightsView /> : null}
           {view === 'settings' ? <SettingsPage hotkeys={hotkeys} /> : null}
         </main>
       </div>
 
-      <CommandPalette
-        open={paletteOpen}
-        actions={paletteActions}
-        onClose={() => setPaletteOpen(false)}
-      />
+      <BottomNav view={view} onNavigate={setView} />
 
-      {/* Dialogs are mounted once, at the top level. AnimatePresence keeps each
-         subtree alive long enough for its exit animation to play. */}
-      <AnimatePresence>
-        {ui.detailStoryId ? <StoryDetailModal key="detail" /> : null}
-        {ui.storyEditor ? <StoryEditor key="story" /> : null}
-        {ui.taskEditor ? <TaskEditor key="task" /> : null}
-        {ui.projectEditorOpen ? <ProjectEditor key="projects" /> : null}
-        {ui.tagEditorOpen ? <TagEditor key="tags" /> : null}
-        {ui.membersOpen ? <MembersDialog key="members" /> : null}
-        {ui.accountOpen ? <AccountDialog key="account" /> : null}
-      </AnimatePresence>
+      {/* Dialogs are mounted once, at the top level. */}
+      {ui.detailStoryId ? <StoryDetailModal /> : null}
+      {ui.storyEditor ? <StoryEditor /> : null}
+      {ui.taskEditor ? <TaskEditor /> : null}
+      {ui.projectEditorOpen ? <ProjectEditor /> : null}
+      {ui.tagEditorOpen ? <TagEditor /> : null}
+      {ui.membersOpen ? <MembersDialog /> : null}
+      {ui.workspaceManagerOpen ? <WorkspaceManager /> : null}
+      {ui.accountOpen ? <AccountDialog /> : null}
     </div>
   );
 }

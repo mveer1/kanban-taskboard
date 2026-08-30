@@ -31,6 +31,18 @@ const ROLE_HINT: Record<MemberRole, string> = {
   viewer: 'Read-only. Can filter and browse but not save.',
 };
 
+/**
+ * How to name a member, in one place.
+ *
+ * Falls back to a description rather than the uid: a Firebase uid is a 28-char
+ * opaque string that identifies nobody to the person reading it. The gap it
+ * covers is real though — the display record under `members/{uid}` is written on
+ * sign-in, so an invited person who has not signed in yet has no name to show.
+ */
+function memberLabel(m: WorkspaceMember): string {
+  return m.displayName || m.email || 'Invited member';
+}
+
 export function MembersDialog() {
   const ui = useUi();
   const ws = useWorkspaces();
@@ -186,10 +198,11 @@ export function MembersDialog() {
         <ul className="members-list">
           {members.map((m) => {
             const isSelf = m.uid === user.uid;
+            const label = memberLabel(m);
             return (
               <li key={m.uid}>
                 <span className="member-name">
-                  {m.displayName || m.email || m.uid}
+                  {label}
                   {isSelf ? <span className="member-you">you</span> : null}
                 </span>
                 {m.email && m.displayName ? (
@@ -221,7 +234,7 @@ export function MembersDialog() {
                       disabled={busy}
                       title="Make this person the owner and demote yourself to editor"
                       onClick={() => {
-                        if (!confirm(`Hand ownership of “${workspace.name}” to ${m.email ?? m.uid}?`)) {
+                        if (!confirm(`Hand ownership of “${workspace.name}” to ${label}?`)) {
                           return;
                         }
                         void run('Ownership transferred', async () => {
@@ -236,7 +249,7 @@ export function MembersDialog() {
                       className="tiny danger"
                       disabled={busy}
                       onClick={() => {
-                        if (!confirm(`Remove ${m.email ?? m.uid} from this workspace?`)) return;
+                        if (!confirm(`Remove ${label} from this workspace?`)) return;
                         void run('Member removed', () => removeMember(workspace.id, m.uid));
                       }}
                     >

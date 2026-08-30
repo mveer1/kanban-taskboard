@@ -92,12 +92,18 @@ export function EstimateChip({ estimate }: { estimate?: number | null }) {
   return <span className="tag-soft">{estimate} pts</span>;
 }
 
-/** Blocked indicator. */
+/**
+ * Blocked indicator.
+ *
+ * Takes story *titles*, not ids — the reader has to recognise what is in the way,
+ * and `S-9` does not tell them. Callers resolve with `storyTitle()`.
+ */
 export function BlockedBadge({ blockers }: { blockers: string[] }) {
   if (!blockers.length) return null;
+  const label = blockers.map((t) => `“${t}”`).join(', ');
   return (
-    <span className="blocked-badge" title={`Blocked by ${blockers.join(', ')}`}>
-      ⚠ Blocked by {blockers.join(', ')}
+    <span className="blocked-badge" title={`Blocked by ${label}`}>
+      ⚠ Blocked by {label}
     </span>
   );
 }

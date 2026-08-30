@@ -44,85 +44,8 @@
   gap: 5px;
 }
 
-/* ---------- status toggle ----------
- *
- * State fill/border come from --st-bg / --st-border so the hover rule can
- * re-assert them. Without that, the global `button:hover` in global.css wins on
- * specificity and repaints the toggle as a plain grey box mid-hover.
- * Hover is a subtle zoom only — it must never change the state's appearance.
- */
-
-.status-toggle {
-  width: 14px;
-  height: 14px;
-  border-radius: 4px;
-  border: 1.5px solid var(--st-border, var(--border-strong));
-  background: var(--st-bg, transparent);
-  padding: 0;
-  flex-shrink: 0;
-  margin-top: 3px;
-  position: relative;
-  cursor: pointer;
-  transition: transform 0.12s ease;
-}
-
-.status-toggle:hover:not(:disabled) {
-  /* Re-asserted so the generic button:hover cannot override the state. */
-  background: var(--st-bg, transparent);
-  border-color: var(--st-border, var(--border-strong));
-  transform: scale(1.18);
-}
-
-.status-toggle:active:not(:disabled) {
-  transform: scale(1.04);
-}
-
-.status-toggle.new {
-  --st-border: var(--col-new);
-}
-
-.status-toggle.active {
-  --st-border: var(--col-active);
-  --st-bg: var(--st-bg-active);
-}
-.status-toggle.active::after {
-  content: '';
-  position: absolute;
-  inset: 3px;
-  background: var(--col-active);
-  border-radius: 50%;
-}
-
-.status-toggle.hold {
-  --st-border: var(--col-hold);
-  --st-bg: var(--st-bg-hold);
-}
-.status-toggle.hold::after {
-  content: '';
-  position: absolute;
-  left: 2px;
-  right: 2px;
-  top: 50%;
-  height: 1.5px;
-  transform: translateY(-50%);
-  background: var(--col-hold);
-}
-
-.status-toggle.done {
-  --st-border: var(--col-done);
-  --st-bg: var(--col-done);
-}
-.status-toggle.done::after {
-  content: '✓';
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--st-done-check);
-  font-size: 9px;
-  font-weight: 700;
-}
+/* The status toggle lives in src/components/ui/StatusToggle.css — it is shared
+   with the story rows in the Tasks view. */
 
 /* ---------- add ---------- */
 

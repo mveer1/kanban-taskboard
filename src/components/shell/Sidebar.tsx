@@ -6,10 +6,15 @@ import './Sidebar.css';
  * swap this for a router when the app moves to a real host.
  */
 
-export type View = 'board' | 'insights' | 'settings';
+export type View = 'board' | 'tasks' | 'insights' | 'settings';
 
-const NAV: Array<{ id: View; label: string; icon: string; hint: string }> = [
+/**
+ * Exported so BottomNav renders exactly the same destinations in the same order.
+ * Two hardcoded lists would drift the moment a view is added.
+ */
+export const NAV: Array<{ id: View; label: string; icon: string; hint: string }> = [
   { id: 'board', label: 'Board', icon: '▤', hint: 'Stories and tasks' },
+  { id: 'tasks', label: 'Tasks', icon: '☰', hint: 'A simple list of everything' },
   { id: 'insights', label: 'Insights', icon: '◔', hint: 'Stats and dependencies' },
   { id: 'settings', label: 'Settings', icon: '⚙', hint: 'Preferences and data' },
 ];

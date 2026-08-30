@@ -14,6 +14,7 @@ import {
   createWorkspace as createWorkspaceDoc,
   declineInvite as declineInviteDoc,
   deleteWorkspace as deleteWorkspaceDoc,
+  leaveWorkspace as leaveWorkspaceDoc,
   listMyInvites,
   listWorkspaces,
   readLastWorkspaceId,
@@ -62,6 +63,8 @@ interface WorkspaceContextValue {
   create(name: string): Promise<void>;
   rename(id: string, name: string): Promise<void>;
   remove(id: string): Promise<void>;
+  /** Give up your own membership. Refused for the owner — transfer first. */
+  leave(id: string): Promise<void>;
   acceptInvite(workspaceId: string): Promise<void>;
   declineInvite(workspaceId: string): Promise<void>;
   refresh(): Promise<void>;
@@ -202,6 +205,14 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       remove: async (id) => {
         if (!user) return;
         await deleteWorkspaceDoc(id);
+        const list = await listWorkspaces(user.uid);
+        setWorkspaces(list);
+        if (activeId === id) setActiveId(list[0]?.id ?? null);
+      },
+
+      leave: async (id) => {
+        if (!user) return;
+        await leaveWorkspaceDoc(id, user.uid);
         const list = await listWorkspaces(user.uid);
         setWorkspaces(list);
         if (activeId === id) setActiveId(list[0]?.id ?? null);

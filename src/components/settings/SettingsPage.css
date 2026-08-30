@@ -58,14 +58,7 @@
   text-transform: uppercase;
   letter-spacing: 0.06em;
   min-width: 100px;
-  color: var(--accent);
 }
-/* Same reason as Column.css — themed tokens, not the inline ColumnDef.accent,
-   so these labels stay readable on a white background. */
-.density-row[data-status='new'] { --accent: var(--col-new); }
-.density-row[data-status='active'] { --accent: var(--col-active); }
-.density-row[data-status='hold'] { --accent: var(--col-hold); }
-.density-row[data-status='done'] { --accent: var(--col-done); }
 .density-hint {
   margin-top: 0;
   flex: 1;
@@ -75,7 +68,7 @@
   gap: 5px;
 }
 
-@media (max-width: 620px) {
+@media (max-width: 640px) {
   .density-row { flex-wrap: wrap; }
   .density-hint { flex-basis: 100%; order: 3; }
 }
@@ -162,7 +155,7 @@ kbd {
   text-align: center;
 }
 
-@media (max-width: 620px) {
+@media (max-width: 640px) {
   .shortcut-list { grid-template-columns: 1fr; }
   .profile-row { flex-direction: column; }
 }

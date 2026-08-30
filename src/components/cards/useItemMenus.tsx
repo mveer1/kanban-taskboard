@@ -1,7 +1,7 @@
 import { useCallback } from 'react';
 import type { Story, Task } from '@/types/board';
 import { COLUMNS } from '@/config/columns';
-import { tasksOfStory } from '@/store/selectors';
+import { findProject, tasksOfStory } from '@/store/selectors';
 import { useBoard, useBoardStore } from '@/store/BoardContext';
 import { useUi } from '@/store/UiContext';
 import { useConfirm } from '@/components/ui/Confirm';
@@ -40,7 +40,7 @@ export function useStoryMenu() {
     async (story: Story) => {
       const count = tasksOfStory(board, story.id).length;
       const ok = await confirm({
-        title: `Delete ${story.id}?`,
+        title: `Delete “${story.title}”?`,
         message: (
           <>
             <strong>{story.title}</strong> will be deleted
@@ -58,7 +58,7 @@ export function useStoryMenu() {
       if (ok) {
         ui.closeDetail();
         deleteStory(story.id);
-        notify(`${story.id} deleted`);
+        notify(`“${story.title}” deleted`);
       }
     },
     [board, confirm, deleteStory, ui, notify],
@@ -87,7 +87,7 @@ export function useStoryMenu() {
           disabled: !canEdit,
           onSelect: () => {
             const newId = duplicateStory(story.id);
-            if (newId) notify(`Copied to ${newId}`);
+            if (newId) notify(`Duplicated “${story.title}”`);
           },
         },
 
@@ -102,7 +102,10 @@ export function useStoryMenu() {
 
         {
           label: 'Copy id',
-          hint: story.id,
+          // The project, not the id: this hint is here to tell two similarly
+          // titled stories apart, which an opaque key does not help with. The id
+          // is still what gets copied.
+          hint: findProject(board, story.project)?.label,
           separatorBefore: true,
           onSelect: () => {
             void copyText(story.id).then((ok) =>
@@ -137,7 +140,7 @@ export function useTaskMenu() {
   const requestDeleteTask = useCallback(
     async (task: Task) => {
       const ok = await confirm({
-        title: `Delete ${task.id}?`,
+        title: `Delete “${task.title}”?`,
         message: (
           <>
             <strong>{task.title}</strong> will be deleted. This cannot be undone.
@@ -147,7 +150,7 @@ export function useTaskMenu() {
       });
       if (ok) {
         deleteTask(task.id);
-        notify(`${task.id} deleted`);
+        notify(`“${task.title}” deleted`);
       }
     },
     [confirm, deleteTask, notify],
@@ -166,7 +169,7 @@ export function useTaskMenu() {
           disabled: !canEdit,
           onSelect: () => {
             const newId = duplicateTask(task.id);
-            if (newId) notify(`Copied to ${newId}`);
+            if (newId) notify(`Duplicated “${task.title}”`);
           },
         },
 
@@ -179,7 +182,6 @@ export function useTaskMenu() {
 
         {
           label: 'Copy id',
-          hint: task.id,
           separatorBefore: true,
           onSelect: () => {
             void copyText(task.id).then((ok) =>

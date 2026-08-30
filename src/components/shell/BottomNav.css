@@ -1,0 +1,64 @@
+/*
+ * Hidden by default and revealed at the mobile breakpoint, rather than the other
+ * way round: the desktop layout is the common case, and a nav that has to be
+ * switched off is one media query away from leaking onto a wide screen.
+ */
+.bottom-nav {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  .bottom-nav {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    z-index: 40;
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    gap: 2px;
+    padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
+    background: color-mix(in srgb, var(--surface-1) 88%, transparent);
+    border-top: 1px solid var(--border);
+    /* Matches the translucent material used by the sidebar and top bar. */
+    backdrop-filter: blur(14px) saturate(140%);
+    -webkit-backdrop-filter: blur(14px) saturate(140%);
+  }
+
+  .bn-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    /* Comfortably above the 44px touch-target floor. */
+    min-height: 46px;
+    padding: 4px 2px;
+    background: none;
+    border: 1px solid transparent;
+    border-radius: var(--r-sm);
+    color: var(--text-faint);
+  }
+
+  .bn-item:hover:not(:disabled) {
+    background: none;
+    color: var(--text-dim);
+  }
+
+  .bn-item.on {
+    color: var(--col-new);
+    background: color-mix(in srgb, var(--col-new) 12%, transparent);
+    border-color: color-mix(in srgb, var(--col-new) 28%, transparent);
+  }
+
+  .bn-icon {
+    font-size: 1rem;
+    line-height: 1;
+  }
+
+  .bn-label {
+    font-size: 0.6rem;
+    letter-spacing: 0.02em;
+  }
+}

@@ -20,19 +20,13 @@
   animation: flash 1.3s ease-out;
 }
 @keyframes flash {
-  0%, 100% { box-shadow: 0 0 0 0 transparent; }
-  22% { box-shadow: 0 0 0 3px var(--focus-ring); }
+  0%, 100% { box-shadow: 0 0 0 0 rgba(147, 197, 253, 0); }
+  22% { box-shadow: 0 0 0 3px rgba(147, 197, 253, 0.5); }
 }
 
 @media (max-width: 1180px) {
   .board { grid-template-columns: repeat(2, minmax(220px, 1fr)); }
 }
 @media (max-width: 640px) {
-  .board { grid-template-columns: minmax(0, 1fr); }
-}
-
-@media (max-width: 767px) {
-  .board {
-    gap: 12px;
-  }
+  .board { grid-template-columns: 1fr; }
 }

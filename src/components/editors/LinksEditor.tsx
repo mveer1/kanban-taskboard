@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { LinkType, StoryLink } from '@/types/board';
 import { LINK_BY_TYPE, LINK_TYPES } from '@/config/links';
-import { findStory, inboundLinks } from '@/store/selectors';
+import { findStory, inboundLinks, storyTitle } from '@/store/selectors';
 import { useBoard } from '@/store/BoardContext';
 
 /**
@@ -50,7 +50,6 @@ export function LinksEditor({
               />
               <div className="grow">
                 <span className="detail-link-kind">{LINK_BY_TYPE[l.type]?.label ?? l.type}</span>{' '}
-                <span className="sid">{l.target}</span>{' '}
                 {other ? other.title : <em>(missing story)</em>}
               </div>
               <button
@@ -82,8 +81,10 @@ export function LinksEditor({
         <select value={target} onChange={(e) => setTarget(e.target.value)}>
           <option value="">Select a story…</option>
           {candidates.map((s) => (
+            /* The value stays the id — that is what gets persisted. Only the
+               label is human-facing. */
             <option key={s.id} value={s.id}>
-              {s.id} · {s.title.slice(0, 46)}
+              {s.title.slice(0, 60)}
             </option>
           ))}
         </select>
@@ -96,7 +97,7 @@ export function LinksEditor({
       {inbound.length > 0 ? (
         <div className="field-hint" style={{ marginTop: 8 }}>
           Inbound (edit from the other story):{' '}
-          {inbound.map((l) => `${l.label} ${l.otherId}`).join(' · ')}
+          {inbound.map((l) => `${l.label} “${storyTitle(board, l.otherId)}”`).join(' · ')}
         </div>
       ) : null}
     </div>

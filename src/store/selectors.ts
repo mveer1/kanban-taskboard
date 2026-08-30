@@ -42,6 +42,19 @@ export const findTask = (board: Board, id: string) =>
 export const findProject = (board: Board, id: string) =>
   board.projects.find((p) => p.id === id);
 
+/**
+ * A story's title, for display where only its id is at hand — link rows,
+ * blocker lists, graph labels.
+ *
+ * Ids like `S-12` are the primary key, not a name, and mean nothing to the
+ * person reading the card. A dangling reference returns a placeholder rather
+ * than the id, because an id the reader cannot resolve is no more useful than
+ * "unknown" and looks like data rather than a fault.
+ */
+export function storyTitle(board: Board, id: string): string {
+  return findStory(board, id)?.title ?? 'Unknown story';
+}
+
 /* ------------------------------------------------------------------ *
  * Tags
  *
@@ -284,14 +297,7 @@ function matchesSearch(board: Board, story: Story, query: string): boolean {
   const q = query.trim().toLowerCase();
   if (!q) return true;
 
-  const project = findProject(board, story.project);
-  const inStory = [
-    story.id,
-    story.title,
-    story.description ?? '',
-    project?.label ?? '',
-    ...(story.tags ?? []),
-  ]
+  const inStory = [story.id, story.title, story.description ?? '', ...(story.tags ?? [])]
     .join(' ')
     .toLowerCase()
     .includes(q);
