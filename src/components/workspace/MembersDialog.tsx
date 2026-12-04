@@ -6,6 +6,8 @@ import { useAuth } from '@/auth/AuthContext';
 import { useUi } from '@/store/UiContext';
 import { useWorkspaces } from '@/store/WorkspaceContext';
 import {
+  buildInviteMailto,
+  buildInviteUrl,
   changeMemberRole,
   inviteMember,
   listInvites,
@@ -53,6 +55,7 @@ export function MembersDialog() {
   const [pending, setPending] = useState<Array<{ email: string; role: MemberRole }>>([]);
   const [inviteEmail, setInviteEmail] = useState('');
   const [inviteRole, setInviteRole] = useState<Exclude<MemberRole, 'owner'>>('editor');
+  const [lastInvited, setLastInvited] = useState<{ email: string; role: MemberRole } | null>(null);
   const [name, setName] = useState(ws.active?.name ?? '');
   const [busy, setBusy] = useState(false);
 
@@ -97,11 +100,31 @@ export function MembersDialog() {
   };
 
   const invite = () => {
-    const email = inviteEmail.trim();
+    const email = inviteEmail.trim().toLowerCase();
     if (!email) return;
-    void run(`Invited ${email}`, async () => {
-      await inviteMember(workspace.id, workspace.name, email, inviteRole, user.email);
+    const role = inviteRole;
+    void run(`Invitation saved for ${email} — share the link or open email`, async () => {
+      await inviteMember(workspace.id, workspace.name, email, role, user.email);
+      setLastInvited({ email, role });
       setInviteEmail('');
+    });
+  };
+
+  const inviteUrl = buildInviteUrl(workspace.id);
+
+  const copyInviteLink = () => {
+    void navigator.clipboard
+      .writeText(inviteUrl)
+      .then(() => notify('Invite link copied'))
+      .catch(() => notify('Could not copy link — copy the app URL manually', 'error'));
+  };
+
+  const openMailDraft = (email: string, role: MemberRole) => {
+    window.location.href = buildInviteMailto({
+      email,
+      workspaceName: workspace.name,
+      role,
+      inviteUrl,
     });
   };
 
@@ -141,7 +164,10 @@ export function MembersDialog() {
         <section className="members-block">
           <h3 className="label">Invite someone</h3>
           <FieldRow cols={2}>
-            <Field label="Email" hint="They can accept from their own workspace menu.">
+            <Field
+              label="Email"
+              hint="Creates an in-app invitation (no automatic email is sent). Share the link or email them below."
+            >
               <input
                 type="email"
                 placeholder="teammate@example.com"
@@ -162,9 +188,34 @@ export function MembersDialog() {
               </select>
             </Field>
           </FieldRow>
-          <button className="primary" disabled={busy || !inviteEmail.trim()} onClick={invite}>
-            Send invitation
-          </button>
+          <div className="members-invite-actions">
+            <button className="primary" disabled={busy || !inviteEmail.trim()} onClick={invite}>
+              Create invitation
+            </button>
+            <button type="button" className="ghost" onClick={copyInviteLink}>
+              Copy invite link
+            </button>
+          </div>
+          {lastInvited ? (
+            <div className="members-invite-notice">
+              <span>
+                Invitation saved for <strong>{lastInvited.email}</strong>. No email is sent
+                automatically — send them the invite link or compose an email now:
+              </span>
+              <div className="members-invite-notice-actions">
+                <button type="button" className="tiny" onClick={copyInviteLink}>
+                  Copy link
+                </button>
+                <button
+                  type="button"
+                  className="tiny primary"
+                  onClick={() => openMailDraft(lastInvited.email, lastInvited.role)}
+                >
+                  Open email draft
+                </button>
+              </div>
+            </div>
+          ) : null}
         </section>
       ) : null}
 
@@ -177,15 +228,27 @@ export function MembersDialog() {
                 <span className="member-name">{p.email}</span>
                 <RoleBadge role={p.role} />
                 {isOwner ? (
-                  <button
-                    className="tiny ghost"
-                    disabled={busy}
-                    onClick={() =>
-                      void run('Invitation revoked', () => revokeInvite(workspace.id, p.email))
-                    }
-                  >
-                    Revoke
-                  </button>
+                  <>
+                    <button type="button" className="tiny ghost" onClick={copyInviteLink}>
+                      Copy link
+                    </button>
+                    <button
+                      type="button"
+                      className="tiny ghost"
+                      onClick={() => openMailDraft(p.email, p.role)}
+                    >
+                      Email
+                    </button>
+                    <button
+                      className="tiny ghost"
+                      disabled={busy}
+                      onClick={() =>
+                        void run('Invitation revoked', () => revokeInvite(workspace.id, p.email))
+                      }
+                    >
+                      Revoke
+                    </button>
+                  </>
                 ) : null}
               </li>
             ))}

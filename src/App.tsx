@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useBoardStore } from './store/BoardContext';
 import { UiProvider, useUi } from './store/UiContext';
 import { useWorkspaces } from './store/WorkspaceContext';
@@ -24,6 +24,9 @@ import { TagEditor } from './components/editors/TagEditor';
 import { MembersDialog } from './components/workspace/MembersDialog';
 import { WorkspaceManager } from './components/workspace/WorkspaceManager';
 import { AccountDialog } from './components/workspace/AccountDialog';
+import { Modal } from './components/ui/Modal';
+import { useToast } from './components/ui/Toast';
+import type { PendingInvite } from './data/types';
 import './App.css';
 
 const VIEW_META: Record<View, { title: string; subtitle: string }> = {
@@ -59,7 +62,39 @@ function Splash({ message, error }: { message: string; error?: boolean }) {
 function Shell() {
   const store = useBoardStore();
   const ui = useUi();
+  const ws = useWorkspaces();
+  const notify = useToast();
   const [view, setView] = useState<View>('board');
+  const [invitePromptId, setInvitePromptId] = useState<string | null>(() =>
+    new URLSearchParams(window.location.search).get('invite'),
+  );
+  const [inviteModal, setInviteModal] = useState<PendingInvite | null>(null);
+  const [inviteBusy, setInviteBusy] = useState(false);
+
+  useEffect(() => {
+    if (!invitePromptId || !isFirebaseBackend) return;
+    const clearParam = () => {
+      const url = new URL(window.location.href);
+      url.searchParams.delete('invite');
+      window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`);
+    };
+
+    clearParam();
+    setInvitePromptId(null);
+
+    if (ws.workspaces.some((w) => w.id === invitePromptId)) {
+      ws.select(invitePromptId);
+      return;
+    }
+
+    const matched = ws.invites.find((i) => i.workspaceId === invitePromptId);
+    if (matched) {
+      setInviteModal(matched);
+      return;
+    }
+
+    notify('No pending invitation found for your signed-in email', 'error');
+  }, [invitePromptId, ws, notify]);
 
   const board = store.board!;
   const settings = store.settings!;
@@ -181,6 +216,65 @@ function Shell() {
       {ui.membersOpen ? <MembersDialog /> : null}
       {ui.workspaceManagerOpen ? <WorkspaceManager /> : null}
       {ui.accountOpen ? <AccountDialog /> : null}
+      {inviteModal ? (
+        <Modal
+          open
+          size="md"
+          title="Workspace invitation"
+          onClose={() => setInviteModal(null)}
+          footer={
+            <>
+              <button
+                className="ghost"
+                disabled={inviteBusy}
+                onClick={() => setInviteModal(null)}
+              >
+                Later
+              </button>
+              <button
+                className="ghost"
+                disabled={inviteBusy}
+                onClick={() => {
+                  setInviteBusy(true);
+                  void ws
+                    .declineInvite(inviteModal.workspaceId)
+                    .then(() => {
+                      notify('Invitation dismissed');
+                      setInviteModal(null);
+                    })
+                    .catch((err) => notify(String(err), 'error'))
+                    .finally(() => setInviteBusy(false));
+                }}
+              >
+                Decline
+              </button>
+              <button
+                className="primary"
+                disabled={inviteBusy}
+                onClick={() => {
+                  setInviteBusy(true);
+                  void ws
+                    .acceptInvite(inviteModal.workspaceId)
+                    .then(() => {
+                      notify(`Joined “${inviteModal.workspaceName}”`);
+                      setInviteModal(null);
+                    })
+                    .catch((err) => notify(String(err), 'error'))
+                    .finally(() => setInviteBusy(false));
+                }}
+              >
+                {inviteBusy ? 'Joining…' : `Join as ${inviteModal.role}`}
+              </button>
+            </>
+          }
+        >
+          <p style={{ margin: 0, lineHeight: 1.5 }}>
+            You were invited to join <strong>{inviteModal.workspaceName}</strong> as{' '}
+            <strong>{inviteModal.role}</strong>
+            {inviteModal.invitedBy ? ` by ${inviteModal.invitedBy}` : ''}.
+          </p>
+        </Modal>
+      ) : null}
     </div>
   );
 }

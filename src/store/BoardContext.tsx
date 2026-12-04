@@ -11,7 +11,7 @@ import {
 import type { Board, Project, Settings, Status, Story, TagDef, Task } from '@/types/board';
 import { DataError, type DataSource } from '@/data/types';
 import { useDataSource } from '@/data/useDataSource';
-import { normalizeSettings } from '@/data/starter';
+import { isGuestPlaceholderProfile, normalizeSettings } from '@/data/starter';
 import { useAuth } from '@/auth/AuthContext';
 import { useWorkspaces } from './WorkspaceContext';
 import { nextId, today, withStatus } from './selectors';
@@ -93,7 +93,7 @@ const BoardContext = createContext<BoardContextValue | null>(null);
 
 export function BoardProvider({ children }: { children: ReactNode }) {
   const source = useDataSource();
-  const { profile: sessionProfile } = useAuth();
+  const { user, profile: sessionProfile } = useAuth();
   const { canEdit } = useWorkspaces();
 
   const [board, setBoard] = useState<Board | null>(null);
@@ -110,6 +110,8 @@ export function BoardProvider({ children }: { children: ReactNode }) {
   const saveTimer = useRef<number | null>(null);
   /** Suppresses the change notification triggered by our own save. */
   const savingRef = useRef(false);
+  /** Invalidates in-flight loads when the source or session changes. */
+  const loadSeqRef = useRef(0);
 
   const autosaveDelay = settings?.data.autosaveDelayMs ?? 600;
 
@@ -117,8 +119,10 @@ export function BoardProvider({ children }: { children: ReactNode }) {
 
   const load = useCallback(async () => {
     if (!source) return;
+    const seq = ++loadSeqRef.current;
     try {
       const snapshot = await source.getBoard();
+      if (seq !== loadSeqRef.current) return;
       boardRef.current = snapshot.board;
       revRef.current = snapshot.rev;
       setBoard(snapshot.board);
@@ -129,6 +133,8 @@ export function BoardProvider({ children }: { children: ReactNode }) {
         if (err instanceof DataError && err.kind === 'not-found') return null;
         throw err;
       });
+      if (seq !== loadSeqRef.current) return;
+
       const fallbackProfile = sessionProfile ?? {
         name: 'Task Board',
         email: '',
@@ -136,25 +142,54 @@ export function BoardProvider({ children }: { children: ReactNode }) {
         avatarColor: '#6ee7b7',
       };
       const resolved = normalizeSettings(stored, fallbackProfile);
+
+      // If a guest session previously saved the placeholder "Guest" / "G" profile
+      // and has now upgraded or signed in, replace it with the real identity.
+      const storedProfile =
+        stored && typeof stored === 'object' ? (stored as Partial<Settings>).profile : undefined;
+      const upgradedFromGuest =
+        Boolean(stored) &&
+        Boolean(user && !user.isAnonymous) &&
+        Boolean(sessionProfile) &&
+        isGuestPlaceholderProfile(storedProfile);
+
+      if (upgradedFromGuest && sessionProfile) {
+        resolved.profile = {
+          ...sessionProfile,
+          avatarColor: resolved.profile.avatarColor || sessionProfile.avatarColor,
+        };
+      }
+
       setSettings(resolved);
-      if (!stored) void source.saveSettings(resolved).catch(() => { });
+      if (upgradedFromGuest || (!stored && !user?.isAnonymous)) {
+        void source.saveSettings(resolved).catch(() => { });
+      }
 
       setLoadError(null);
     } catch (err) {
+      if (seq !== loadSeqRef.current) return;
       setLoadError(err instanceof Error ? err.message : String(err));
     } finally {
-      setLoading(false);
+      if (seq === loadSeqRef.current) setLoading(false);
     }
-  }, [source, sessionProfile]);
+  }, [source, sessionProfile, user]);
 
   useEffect(() => {
     // A null source means firebase mode without a session or workspace yet;
-    // stay in the loading state until useDataSource produces one.
+    // reset cached state and stay loading until useDataSource produces one.
     if (!source) {
+      loadSeqRef.current += 1;
+      boardRef.current = null;
+      revRef.current = 0;
+      setBoard(null);
+      setSettings(null);
+      setLoadError(null);
+      setSaveState('idle');
+      setSaveErrors([]);
       setLoading(true);
       return;
     }
-    setLoading(true);
+    if (!boardRef.current) setLoading(true);
     void load();
   }, [source, load]);
 

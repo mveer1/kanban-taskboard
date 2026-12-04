@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { normalizeSettings, starterSettings } from '../src/data/starter';
+import { isGuestPlaceholderProfile, normalizeSettings, starterSettings } from '../src/data/starter';
+import { buildInviteMailto, buildInviteUrl } from '../src/data/workspaces';
 import { nextId } from '../src/store/selectors';
 import type { Profile, Settings } from '../src/types/board';
 
@@ -97,5 +98,56 @@ describe('nextId against a growing list', () => {
   it('repeats itself when the list is not grown — the bug the accumulator avoids', () => {
     const list = [{ id: 'T-1' }];
     expect(nextId('T-', list)).toBe(nextId('T-', list));
+  });
+});
+
+describe('isGuestPlaceholderProfile', () => {
+  it('identifies the unedited guest placeholder profile', () => {
+    expect(
+      isGuestPlaceholderProfile({
+        name: 'Guest',
+        email: 'guest session',
+        initials: 'G',
+        avatarColor: '#6ee7b7',
+      }),
+    ).toBe(true);
+  });
+
+  it('does not treat a customized or signed-in profile as a guest placeholder', () => {
+    expect(
+      isGuestPlaceholderProfile({
+        name: 'Mahavir Chopra',
+        email: 'mahavir@example.com',
+        initials: 'MC',
+      }),
+    ).toBe(false);
+    expect(
+      isGuestPlaceholderProfile({
+        name: 'Guest',
+        email: 'guest@example.com',
+        initials: 'G',
+      }),
+    ).toBe(false);
+  });
+});
+
+describe('invite URL builders', () => {
+  it('builds a clean invite URL with the workspace query parameter', () => {
+    expect(buildInviteUrl('ws-123', 'https://example.github.io', '/kanban-taskboard/')).toBe(
+      'https://example.github.io/kanban-taskboard/?invite=ws-123',
+    );
+  });
+
+  it('builds a pre-filled mailto link containing the workspace and invite URL', () => {
+    const mailto = buildInviteMailto({
+      email: 'teammate@example.com',
+      workspaceName: 'Roadmap',
+      role: 'editor',
+      inviteUrl: 'https://example.com/?invite=ws-123',
+    });
+    expect(mailto.startsWith('mailto:teammate%40example.com?')).toBe(true);
+    expect(mailto).toContain('Roadmap');
+    expect(mailto).toContain('editor');
+    expect(mailto).toContain(encodeURIComponent('https://example.com/?invite=ws-123'));
   });
 });

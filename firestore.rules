@@ -41,17 +41,11 @@ service cloud.firestore {
     function isMember(wid) {
       return signedIn()
         && exists(wsPath(wid))
-        && (
-          get(wsPath(wid)).data.ownerUid == request.auth.uid
-          || (get(wsPath(wid)).data.members != null && request.auth.uid in get(wsPath(wid)).data.members)
-          || (get(wsPath(wid)).data.memberUids != null && request.auth.uid in get(wsPath(wid)).data.memberUids)
-        );
+        && request.auth.uid in get(wsPath(wid)).data.members;
     }
 
     function roleIn(wid) {
-      return signedIn() && exists(wsPath(wid)) && get(wsPath(wid)).data.members != null && request.auth.uid in get(wsPath(wid)).data.members
-        ? get(wsPath(wid)).data.members[request.auth.uid]
-        : (signedIn() && exists(wsPath(wid)) && get(wsPath(wid)).data.ownerUid == request.auth.uid ? 'owner' : '');
+      return isMember(wid) ? get(wsPath(wid)).data.members[request.auth.uid] : '';
     }
 
     function isEditor(wid) {
@@ -90,22 +84,10 @@ service cloud.firestore {
     /* ---------------- workspaces ---------------- */
 
     match /workspaces/{wid} {
-      function isWorkspaceOwner() {
-        return signedIn() && (
-          resource.data.ownerUid == request.auth.uid ||
-          (resource.data.members != null && request.auth.uid in resource.data.members && resource.data.members[request.auth.uid] == 'owner')
-        );
-      }
-
-      function isWorkspaceMember() {
-        return signedIn() && (
-          resource.data.ownerUid == request.auth.uid ||
-          (resource.data.members != null && request.auth.uid in resource.data.members) ||
-          (resource.data.memberUids != null && request.auth.uid in resource.data.memberUids)
-        );
-      }
-
-      allow get: if isWorkspaceMember();
+      allow get: if signedIn() && (
+        (resource.data.members != null && request.auth.uid in resource.data.members) ||
+        (resource.data.memberUids != null && request.auth.uid in resource.data.memberUids)
+      );
       allow list: if signedIn() && resource.data.memberUids != null && request.auth.uid in resource.data.memberUids;
 
       /**
@@ -123,11 +105,11 @@ service cloud.firestore {
         && request.resource.data.name.size() > 0
         && request.resource.data.name.size() <= 120;
 
-      allow update: if isWorkspaceOwner()
+      allow update: if isOwner(wid)
         || claimingOwnInvite(wid)
-        || leavingSelf();
+        || leavingSelf(wid);
 
-      allow delete: if isWorkspaceOwner();
+      allow delete: if isOwner(wid);
 
       /** Accepting an invite: adds exactly this user, at exactly the invited role. */
       function claimingOwnInvite(wid) {
@@ -136,7 +118,7 @@ service cloud.firestore {
         return signedIn()
           && callerEmail() != ''
           && exists(invitePath)
-          && (resource.data.members == null || !(uid in resource.data.members))
+          && !(uid in resource.data.members)
           && uid in request.resource.data.members
           && request.resource.data.members[uid] == get(invitePath).data.role
           && request.resource.data.ownerUid == resource.data.ownerUid
@@ -144,9 +126,9 @@ service cloud.firestore {
       }
 
       /** Leaving: drops only this user, and never the owner. */
-      function leavingSelf() {
+      function leavingSelf(wid) {
         let uid = request.auth.uid;
-        return isWorkspaceMember()
+        return isMember(wid)
           && resource.data.ownerUid != uid
           && !(uid in request.resource.data.members)
           && request.resource.data.ownerUid == resource.data.ownerUid

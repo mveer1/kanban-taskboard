@@ -1,4 +1,4 @@
-import type { Board, Settings } from '@/types/board';
+import type { Board, Profile, Settings } from '@/types/board';
 
 /**
  * Seed content for a brand-new workspace.
@@ -81,6 +81,18 @@ export function normalizeSettings(stored: unknown, profile: Settings['profile'])
     shortcuts: { ...defaults.shortcuts, ...raw.shortcuts },
     confirmations: { ...defaults.confirmations, ...raw.confirmations },
   };
+}
+
+/**
+ * True when a stored profile is still the auto-generated guest placeholder
+ * rather than a user-edited or permanent account identity.
+ */
+export function isGuestPlaceholderProfile(profile: Partial<Profile> | undefined): boolean {
+  return (
+    profile?.name === 'Guest' &&
+    profile?.email === 'guest session' &&
+    profile?.initials === 'G'
+  );
 }
 
 /** Two-letter monogram from a display name or email. */

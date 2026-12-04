@@ -4,6 +4,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -71,7 +72,7 @@ interface AuthContextValue {
   signUpWithPassword(email: string, password: string, displayName: string): Promise<void>;
   signInAsGuest(): Promise<void>;
   /** Promote an anonymous session to a permanent account, keeping the same uid. */
-  upgradeGuest(email: string, password: string): Promise<void>;
+  upgradeGuest(email: string, password: string, displayName?: string): Promise<void>;
   sendReset(email: string): Promise<void>;
   logOut(): Promise<void>;
 }
@@ -153,12 +154,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [initializing, setInitializing] = useState(isFirebaseBackend);
   const [user, setUser] = useState<AuthUser | null>(isFirebaseBackend ? null : LOCAL_USER);
   const [error, setError] = useState<string | null>(null);
+  const suppressAuthStateRef = useRef(false);
 
   useEffect(() => {
     if (!isFirebaseBackend) return;
     return onAuthStateChanged(
       getFirebaseAuth(),
       (next) => {
+        if (suppressAuthStateRef.current) return;
         setUser(next ? toAuthUser(next) : null);
         setInitializing(false);
       },
@@ -219,12 +222,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       signUpWithPassword: (email, password, displayName) =>
         attempt(async () => {
           const auth = requireFirebase();
-          const created = await createUserWithEmailAndPassword(auth, email.trim(), password);
           const name = displayName.trim();
-          if (name) {
-            await updateProfile(created.user, { displayName: name });
-            // onAuthStateChanged already fired with the pre-update user.
+          suppressAuthStateRef.current = Boolean(name);
+          try {
+            const created = await createUserWithEmailAndPassword(auth, email.trim(), password);
+            if (name) {
+              await updateProfile(created.user, { displayName: name }).catch(() => {});
+            }
             setUser(toAuthUser(created.user));
+          } finally {
+            suppressAuthStateRef.current = false;
           }
         }),
 
@@ -234,7 +241,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
        * Link an email credential to the current anonymous user rather than
        * creating a second account, so the guest's workspaces come along.
        */
-      upgradeGuest: (email, password) =>
+      upgradeGuest: (email, password, displayName) =>
         attempt(async () => {
           const auth = requireFirebase();
           const current = auth.currentUser;
@@ -243,6 +250,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           }
           const credential = EmailAuthProvider.credential(email.trim(), password);
           const linked = await linkWithCredential(current, credential);
+          const name = displayName?.trim();
+          if (name) {
+            await updateProfile(linked.user, { displayName: name }).catch(() => {});
+          }
           setUser(toAuthUser(linked.user));
         }),
 

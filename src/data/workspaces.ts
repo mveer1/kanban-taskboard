@@ -1,10 +1,12 @@
 import {
   collection,
+  collectionGroup,
   deleteDoc,
   deleteField,
   doc,
   getDoc,
   getDocs,
+  onSnapshot,
   query,
   runTransaction,
   serverTimestamp,
@@ -12,6 +14,7 @@ import {
   updateDoc,
   where,
   writeBatch,
+  type DocumentSnapshot,
   type Firestore,
 } from 'firebase/firestore';
 import { getDb } from '@/lib/firebase';
@@ -114,6 +117,23 @@ export async function listMembers(workspaceId: string): Promise<WorkspaceMember[
   }
 }
 
+function toPendingInvite(d: DocumentSnapshot): PendingInvite {
+  const raw = d.data() as {
+    email: string;
+    role: MemberRole;
+    workspaceName?: string;
+    invitedBy?: string;
+  };
+  return {
+    email: raw.email,
+    role: raw.role,
+    // .../workspaces/{wid}/invites/{email} — the workspace id is two up.
+    workspaceId: d.ref.parent.parent?.id ?? '',
+    workspaceName: raw.workspaceName ?? 'Shared workspace',
+    invitedBy: raw.invitedBy ?? null,
+  };
+}
+
 /**
  * Invitations addressed to this email across all workspaces.
  *
@@ -125,29 +145,30 @@ export async function listMyInvites(email: string | null): Promise<PendingInvite
   if (!email) return [];
   const db = getDb();
   try {
-    const { collectionGroup } = await import('firebase/firestore');
     const snaps = await getDocs(
       query(collectionGroup(db, 'invites'), where('email', '==', email.toLowerCase())),
     );
-    return snaps.docs.map((d) => {
-      const raw = d.data() as {
-        email: string;
-        role: MemberRole;
-        workspaceName?: string;
-        invitedBy?: string;
-      };
-      return {
-        email: raw.email,
-        role: raw.role,
-        // .../workspaces/{wid}/invites/{email} — the workspace id is two up.
-        workspaceId: d.ref.parent.parent?.id ?? '',
-        workspaceName: raw.workspaceName ?? 'Shared workspace',
-        invitedBy: raw.invitedBy ?? null,
-      };
-    });
+    return snaps.docs.map(toPendingInvite);
   } catch (err) {
     throw toDataError(err, 'Could not check invitations');
   }
+}
+
+/** Live listener for invitations addressed to this email across all workspaces. */
+export function subscribeMyInvites(
+  email: string | null,
+  onChange: (invites: PendingInvite[]) => void,
+): () => void {
+  if (!email) {
+    onChange([]);
+    return () => {};
+  }
+  const db = getDb();
+  return onSnapshot(
+    query(collectionGroup(db, 'invites'), where('email', '==', email.toLowerCase())),
+    (snaps) => onChange(snaps.docs.map(toPendingInvite)),
+    (err) => console.warn('[workspaces] invite listener stopped:', err),
+  );
 }
 
 /* ------------------------------------------------------------------ *
@@ -410,6 +431,30 @@ async function deleteCollection(db: Firestore, path: string): Promise<void> {
 }
 
 /**
+ * Keep the member display record in each joined workspace current (e.g. after a
+ * guest upgrades to an email account).
+ */
+export async function syncMemberProfile(
+  user: { uid: string; email: string | null; displayName: string | null },
+  workspaceIds: string[],
+): Promise<void> {
+  if (!user.email && !user.displayName) return;
+  const db = getDb();
+  await Promise.all(
+    workspaceIds.map((wid) =>
+      setDoc(
+        doc(db, `${paths.members(wid)}/${user.uid}`),
+        {
+          email: user.email,
+          displayName: user.displayName,
+        },
+        { merge: true },
+      ).catch(() => {}),
+    ),
+  );
+}
+
+/**
  * Remember the signed-in user and their last workspace, so the next visit lands
  * where they left off and so member lists can show a name rather than a uid.
  */
@@ -443,4 +488,35 @@ export async function readLastWorkspaceId(uid: string): Promise<string | null> {
   } catch {
     return null;
   }
+}
+
+/** Shareable URL that surfaces a workspace invitation after the recipient signs in. */
+export function buildInviteUrl(
+  workspaceId: string,
+  origin = typeof window !== 'undefined' ? window.location.origin : '',
+  basePath = import.meta.env.BASE_URL ?? '/',
+): string {
+  const normalizedBase = basePath.endsWith('/') ? basePath : `${basePath}/`;
+  const url = new URL(normalizedBase, origin || 'http://localhost');
+  url.searchParams.set('invite', workspaceId);
+  return origin ? url.toString() : `${url.pathname}${url.search}`;
+}
+
+/** Pre-filled mailto link so the workspace owner can notify the invitee via email. */
+export function buildInviteMailto(params: {
+  email: string;
+  workspaceName: string;
+  role: MemberRole;
+  inviteUrl: string;
+}): string {
+  const subject = `Invitation to join "${params.workspaceName}" on Task Board`;
+  const body = [
+    'Hi,',
+    '',
+    `You have been invited to join the "${params.workspaceName}" workspace on Task Board as ${params.role}.`,
+    '',
+    `Open this link and sign in with ${params.email} to accept:`,
+    params.inviteUrl,
+  ].join('\n');
+  return `mailto:${encodeURIComponent(params.email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 }

@@ -20,6 +20,8 @@ import {
   readLastWorkspaceId,
   rememberUser,
   renameWorkspace as renameWorkspaceDoc,
+  subscribeMyInvites,
+  syncMemberProfile,
 } from '@/data/workspaces';
 import type { MemberRole, PendingInvite, Workspace } from '@/data/types';
 
@@ -128,6 +130,12 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       }
 
       setWorkspaces(list);
+      if (!user.isAnonymous && (user.email || user.displayName)) {
+        void syncMemberProfile(
+          user,
+          list.map((w) => w.id),
+        );
+      }
       const remembered =
         window.localStorage.getItem(STORAGE_KEY) ?? (await readLastWorkspaceId(user.uid));
       const preferred = [activeId, remembered].find((id) => id && list.some((w) => w.id === id));
@@ -154,6 +162,12 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     }
     void refresh();
   }, [uid, refresh]);
+
+  /* Keep pending invitations live while signed in with an email. */
+  useEffect(() => {
+    if (!isFirebaseBackend || !user?.email) return;
+    return subscribeMyInvites(user.email, setInvites);
+  }, [user?.email]);
 
   /* Persist the choice, on this device and on the account. */
   useEffect(() => {

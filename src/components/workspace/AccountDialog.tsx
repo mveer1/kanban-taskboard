@@ -19,6 +19,7 @@ export function AccountDialog() {
   const auth = useAuth();
   const notify = useToast();
 
+  const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
@@ -31,7 +32,7 @@ export function AccountDialog() {
   const upgrade = () => {
     setBusy(true);
     void auth
-      .upgradeGuest(email, password)
+      .upgradeGuest(email, password, name)
       .then(() => {
         notify('Account created — your workspaces were kept');
         close();
@@ -61,6 +62,15 @@ export function AccountDialog() {
             password to turn it into a permanent account, keeping everything you have already
             created.
           </p>
+          <Field label="Name (optional)">
+            <input
+              type="text"
+              value={name}
+              autoComplete="name"
+              placeholder="Ada Lovelace"
+              onChange={(e) => setName(e.target.value)}
+            />
+          </Field>
           <Field label="Email">
             <input
               type="email"
