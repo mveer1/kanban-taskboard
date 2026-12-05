@@ -1,4 +1,4 @@
-import type { Story } from '@/types/board';
+import type { Attachment, Story } from '@/types/board';
 import { COLUMN_BY_ID } from '@/config/columns';
 import { LINK_BY_TYPE } from '@/config/links';
 import {
@@ -18,6 +18,7 @@ import { useStoryMenu } from './useItemMenus';
 import { Modal } from '@/components/ui/Modal';
 import { PriorityChip, ProjectTag, TagList } from '@/components/ui/Badges';
 import { ProgressBar } from '@/components/ui/ProgressBar';
+import { AttachmentsPanel } from '@/components/ui/AttachmentsPanel';
 import { TaskList } from '@/components/tasks/TaskList';
 import './StoryDetailModal.css';
 
@@ -31,7 +32,7 @@ import './StoryDetailModal.css';
 export function StoryDetailModal() {
   const { board } = useBoard();
   const ui = useUi();
-  const { moveStory, canEdit } = useBoardStore();
+  const { moveStory, updateStory, deleteAttachment, canEdit } = useBoardStore();
   const { requestDeleteStory } = useStoryMenu();
 
   const story = ui.detailStoryId ? findStory(board, ui.detailStoryId) : undefined;
@@ -161,6 +162,31 @@ export function StoryDetailModal() {
           </div>
         ) : null}
         <TaskList tasks={tasks} storyId={story.id} />
+      </section>
+
+      {/* ---- attachments ---- */}
+      <section className="detail-section">
+        <h3 className="label">
+          Attachments{' '}
+          {(story.attachments?.length ?? 0) > 0 ? (
+            <span className="mono detail-count">{story.attachments!.length}</span>
+          ) : null}
+        </h3>
+        <AttachmentsPanel
+          attachments={story.attachments ?? []}
+          readOnly={!canEdit}
+          onAdd={(att: Attachment) =>
+            updateStory(story.id, {
+              attachments: [...(story.attachments ?? []), att],
+            })
+          }
+          onRemove={(att: Attachment) => {
+            updateStory(story.id, {
+              attachments: (story.attachments ?? []).filter((a) => a.id !== att.id),
+            });
+            void deleteAttachment(att.id).catch(() => {});
+          }}
+        />
       </section>
 
       {/* ---- relationships ---- */}

@@ -7,6 +7,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 export const ROOT_DIR = join(here, '..');
 export const DATA_DIR = join(ROOT_DIR, 'data');
 export const BACKUP_DIR = join(DATA_DIR, 'backups');
+export const ATTACHMENTS_DIR = join(DATA_DIR, 'attachments');
 export const DIST_DIR = join(ROOT_DIR, 'dist');
 
 export const BOARD_FILE = join(DATA_DIR, 'board.json');

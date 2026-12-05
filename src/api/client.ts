@@ -1,4 +1,4 @@
-import type { Board, Settings } from '@/types/board';
+import type { Attachment, Board, Settings } from '@/types/board';
 
 /**
  * Typed wrappers over the Node API. Every network call in the app goes
@@ -63,6 +63,36 @@ export const api = {
     request<{ ok: true }>('/backups/restore', {
       method: 'POST',
       body: JSON.stringify({ name }),
+    }),
+
+  uploadAttachment: (payload: { name: string; mimeType: string; dataBase64: string }) =>
+    request<Attachment>('/attachments', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  downloadAttachment: async (attachment: Attachment): Promise<Blob> => {
+    const params = new URLSearchParams({
+      name: attachment.name,
+      mimeType: attachment.mimeType,
+    });
+    const res = await fetch(`/api/attachments/${encodeURIComponent(attachment.id)}?${params}`);
+    if (!res.ok) {
+      let message = `${res.status} ${res.statusText}`;
+      try {
+        const body = await res.json();
+        message = body.error ?? message;
+      } catch {
+        /* non-JSON error body */
+      }
+      throw new ApiError(message, res.status);
+    }
+    return await res.blob();
+  },
+
+  deleteAttachment: (id: string) =>
+    request<{ ok: true }>(`/attachments/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
     }),
 };
 

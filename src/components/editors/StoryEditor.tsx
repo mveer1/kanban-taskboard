@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import type { Note, Priority, Status, Story, StoryLink } from '@/types/board';
+import { useRef, useState } from 'react';
+import type { Attachment, Note, Priority, Status, Story, StoryLink } from '@/types/board';
 import { COLUMNS, PRIORITIES } from '@/config/columns';
 import { findStory, nextId, today, withStatus } from '@/store/selectors';
 import { useBoard, useBoardStore } from '@/store/BoardContext';
@@ -7,19 +7,23 @@ import { useUi } from '@/store/UiContext';
 import { useToast } from '@/components/ui/Toast';
 import { Field, FieldRow, Modal } from '@/components/ui/Modal';
 import { TagPicker } from '@/components/ui/TagPicker';
+import { AttachmentsPanel } from '@/components/ui/AttachmentsPanel';
 import { NotesEditor } from './NotesEditor';
 import { LinksEditor } from './LinksEditor';
 
 /** Create or edit a story. Mounted only while `ui.storyEditor` is set. */
 export function StoryEditor() {
   const { board } = useBoard();
-  const { createStory, updateStory } = useBoardStore();
+  const { createStory, updateStory, deleteAttachment, canEdit } = useBoardStore();
   const ui = useUi();
   const notify = useToast();
 
   const target = ui.storyEditor!;
   const existing = target.storyId ? findStory(board, target.storyId) : undefined;
   const isNew = !existing;
+
+  const uploadedInSessionRef = useRef<Set<string>>(new Set());
+  const removedOnSaveRef = useRef<Set<string>>(new Set());
 
   const [draft, setDraft] = useState<Story>(
     existing ?? {
@@ -36,6 +40,7 @@ export function StoryEditor() {
       tags: [],
       links: [],
       notes: [],
+      attachments: [],
       created: today(),
       // Left null even when opening straight into Done — `save` runs the draft
       // through withStatus, which stamps completedAt. Setting it here too would
@@ -46,6 +51,13 @@ export function StoryEditor() {
 
   const set = <K extends keyof Story>(key: K, value: Story[K]) =>
     setDraft((d) => ({ ...d, [key]: value }));
+
+  const cancel = () => {
+    for (const id of uploadedInSessionRef.current) {
+      void deleteAttachment(id).catch(() => {});
+    }
+    ui.closeStoryEditor();
+  };
 
   const save = () => {
     if (!draft.title.trim()) {
@@ -68,6 +80,9 @@ export function StoryEditor() {
       updateStory(payload.id, payload);
       notify(`“${payload.title}” saved`);
     }
+    for (const id of removedOnSaveRef.current) {
+      void deleteAttachment(id).catch(() => {});
+    }
     ui.closeStoryEditor();
   };
 
@@ -75,7 +90,7 @@ export function StoryEditor() {
     <Modal
       open
       size="lg"
-      onClose={ui.closeStoryEditor}
+      onClose={cancel}
       title={isNew ? 'New story' : 'Edit story'}
       subtitle="A story is a multi-day unit of work. Break it into tasks below."
       footer={
@@ -86,7 +101,7 @@ export function StoryEditor() {
           {!isNew ? (
             <button
               onClick={() => {
-                ui.closeStoryEditor();
+                cancel();
                 ui.openTaskEditor({ storyId: draft.id });
               }}
             >
@@ -94,7 +109,7 @@ export function StoryEditor() {
             </button>
           ) : null}
           <span className="spacer" />
-          <button className="ghost" onClick={ui.closeStoryEditor}>
+          <button className="ghost" onClick={cancel}>
             Cancel
           </button>
         </>
@@ -184,6 +199,30 @@ export function StoryEditor() {
           links={draft.links ?? []}
           selfId={draft.id}
           onChange={(links: StoryLink[]) => set('links', links)}
+        />
+      </Field>
+
+      <Field label="Attachments">
+        <AttachmentsPanel
+          compact
+          attachments={draft.attachments ?? []}
+          readOnly={!canEdit}
+          onAdd={(att: Attachment) => {
+            uploadedInSessionRef.current.add(att.id);
+            setDraft((d) => ({ ...d, attachments: [...(d.attachments ?? []), att] }));
+          }}
+          onRemove={(att: Attachment) => {
+            if (uploadedInSessionRef.current.has(att.id)) {
+              uploadedInSessionRef.current.delete(att.id);
+              void deleteAttachment(att.id).catch(() => {});
+            } else {
+              removedOnSaveRef.current.add(att.id);
+            }
+            setDraft((d) => ({
+              ...d,
+              attachments: (d.attachments ?? []).filter((a) => a.id !== att.id),
+            }));
+          }}
         />
       </Field>
 

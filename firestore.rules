@@ -172,6 +172,33 @@ service cloud.firestore {
         allow update: if false;
       }
 
+      /* ---------------- attachments ---------------- */
+
+      match /attachments/{attachmentId} {
+        allow read: if isMember(wid);
+        // Attachments are immutable blobs keyed by id (inline <= ~500 KB, or
+        // chunked under /chunks/{index} up to 5 MiB).
+        allow create: if isEditor(wid)
+          && request.resource.data.name is string
+          && request.resource.data.name.size() > 0
+          && request.resource.data.mimeType is string
+          && request.resource.data.size is int
+          && request.resource.data.size >= 0
+          && request.resource.data.size <= 5242880;
+        allow update: if false;
+        allow delete: if isEditor(wid);
+
+        match /chunks/{chunkId} {
+          allow read: if isMember(wid);
+          allow create: if isEditor(wid)
+            && request.resource.data.index is int
+            && request.resource.data.data is string
+            && request.resource.data.data.size() < 900000;
+          allow update: if false;
+          allow delete: if isEditor(wid);
+        }
+      }
+
       /* ---------------- member display info ---------------- */
 
       match /members/{uid} {

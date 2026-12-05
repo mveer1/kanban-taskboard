@@ -12,15 +12,17 @@ import {
   serverTimestamp,
   setDoc,
   Timestamp,
+  writeBatch,
   type DocumentReference,
   type Firestore,
 } from 'firebase/firestore';
-import type { Board, Settings } from '@/types/board';
+import type { Attachment, Board, Settings } from '@/types/board';
 import { getDb } from '@/lib/firebase';
 import { validateBoard } from './validation';
 import { starterBoard } from './starter';
 import {
   DataError,
+  MAX_ATTACHMENT_BYTES,
   type BackupEntry,
   type BoardSnapshot,
   type Capabilities,
@@ -65,15 +67,43 @@ const CAPABILITIES: Capabilities = {
   realtime: true,
   perUserSettings: true,
   fileBacked: false,
+  attachments: true,
 };
 
 /** Firestore's hard limit is 1 MiB per document; stay clear of the edge. */
 const MAX_BOARD_BYTES = 900_000;
+/** Raw bytes per Firestore attachment document/chunk (~667 KB base64). */
+const ATTACHMENT_CHUNK_BYTES = 500_000;
+
+function bytesToBase64(bytes: Uint8Array): string {
+  let binary = '';
+  const step = 0x8000;
+  for (let i = 0; i < bytes.length; i += step) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + step));
+  }
+  return btoa(binary);
+}
+
+function base64ToBytes(b64: string): Uint8Array {
+  const binary = atob(b64);
+  const out = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) out[i] = binary.charCodeAt(i);
+  return out;
+}
+
+function newAttachmentId(): string {
+  const rand =
+    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID().replace(/-/g, '').slice(0, 10)
+      : Math.random().toString(36).slice(2, 12);
+  return `att_${Date.now().toString(36)}_${rand}`;
+}
 
 export const paths = {
   workspace: (wid: string) => `workspaces/${wid}`,
   board: (wid: string) => `workspaces/${wid}/state/board`,
   backups: (wid: string) => `workspaces/${wid}/backups`,
+  attachments: (wid: string) => `workspaces/${wid}/attachments`,
   members: (wid: string) => `workspaces/${wid}/members`,
   invites: (wid: string) => `workspaces/${wid}/invites`,
   userSettings: (uid: string) => `users/${uid}/prefs/settings`,
@@ -351,6 +381,131 @@ export function createFirestoreDataSource(options: FirestoreSourceOptions): Data
       } catch (err) {
         if (err instanceof DataError) throw err;
         throw toDataError(err, 'Could not restore the snapshot');
+      }
+    },
+
+    async uploadAttachment(file: File): Promise<Attachment> {
+      if (role === 'viewer') {
+        throw new DataError('You have read-only access to this workspace.', 'permission');
+      }
+      if (file.size > MAX_ATTACHMENT_BYTES) {
+        throw new DataError(
+          `File "${file.name}" exceeds the ${(MAX_ATTACHMENT_BYTES / (1024 * 1024)).toFixed(0)} MB limit.`,
+          'validation',
+        );
+      }
+
+      const id = newAttachmentId();
+      const name = file.name || 'attachment';
+      const mimeType = file.type || 'application/octet-stream';
+      const addedAt = new Date().toISOString().slice(0, 10);
+
+      try {
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        const attRef = doc(db, `${paths.attachments(workspaceId)}/${id}`);
+
+        if (bytes.length <= ATTACHMENT_CHUNK_BYTES) {
+          await setDoc(attRef, {
+            name,
+            mimeType,
+            size: bytes.length,
+            addedAt,
+            chunkCount: 0,
+            data: bytesToBase64(bytes),
+            createdAt: serverTimestamp(),
+            createdBy: uid,
+          });
+        } else {
+          const chunkCount = Math.ceil(bytes.length / ATTACHMENT_CHUNK_BYTES);
+          await setDoc(attRef, {
+            name,
+            mimeType,
+            size: bytes.length,
+            addedAt,
+            chunkCount,
+            createdAt: serverTimestamp(),
+            createdBy: uid,
+          });
+          for (let i = 0; i < chunkCount; i++) {
+            const slice = bytes.subarray(
+              i * ATTACHMENT_CHUNK_BYTES,
+              (i + 1) * ATTACHMENT_CHUNK_BYTES,
+            );
+            await setDoc(
+              doc(db, `${paths.attachments(workspaceId)}/${id}/chunks/${i}`),
+              { index: i, data: bytesToBase64(slice) },
+            );
+          }
+        }
+
+        return { id, name, mimeType, size: bytes.length, addedAt };
+      } catch (err) {
+        if (err instanceof DataError) throw err;
+        throw toDataError(err, 'Could not upload the attachment');
+      }
+    },
+
+    async downloadAttachment(attachment: Attachment): Promise<Blob> {
+      try {
+        const attRef = doc(db, `${paths.attachments(workspaceId)}/${attachment.id}`);
+        const snap = await getDoc(attRef);
+        if (!snap.exists()) {
+          throw new DataError('Attachment file was not found.', 'not-found');
+        }
+        const raw = snap.data() as {
+          data?: string;
+          chunkCount?: number;
+          mimeType?: string;
+        };
+        const type = raw.mimeType || attachment.mimeType || 'application/octet-stream';
+
+        if (typeof raw.data === 'string') {
+          const bytes = base64ToBytes(raw.data);
+          return new Blob([bytes.buffer as ArrayBuffer], { type });
+        }
+
+        const chunkSnaps = await getDocs(
+          query(
+            collection(db, `${paths.attachments(workspaceId)}/${attachment.id}/chunks`),
+            orderBy('index', 'asc'),
+          ),
+        );
+        const parts = chunkSnaps.docs.map((d) =>
+          base64ToBytes((d.data() as { data: string }).data),
+        );
+        const total = parts.reduce((sum, p) => sum + p.length, 0);
+        const combined = new Uint8Array(total);
+        let offset = 0;
+        for (const p of parts) {
+          combined.set(p, offset);
+          offset += p.length;
+        }
+        return new Blob([combined.buffer as ArrayBuffer], { type });
+      } catch (err) {
+        if (err instanceof DataError) throw err;
+        throw toDataError(err, 'Could not download the attachment');
+      }
+    },
+
+    async deleteAttachment(attachmentId: string): Promise<void> {
+      if (role === 'viewer') {
+        throw new DataError('You have read-only access to this workspace.', 'permission');
+      }
+      try {
+        const chunksRef = collection(
+          db,
+          `${paths.attachments(workspaceId)}/${attachmentId}/chunks`,
+        );
+        const chunkSnaps = await getDocs(chunksRef);
+        if (!chunkSnaps.empty) {
+          const batch = writeBatch(db);
+          for (const d of chunkSnaps.docs) batch.delete(d.ref);
+          await batch.commit();
+        }
+        await deleteDoc(doc(db, `${paths.attachments(workspaceId)}/${attachmentId}`));
+      } catch (err) {
+        if (err instanceof DataError) throw err;
+        throw toDataError(err, 'Could not delete the attachment');
       }
     },
 

@@ -26,6 +26,15 @@ export interface Note {
   text: string;
 }
 
+/** Metadata for a file attached to a story or task. Binary bytes live in the active backend. */
+export interface Attachment {
+  id: string;
+  name: string;
+  mimeType: string;
+  size: number;
+  addedAt: string;
+}
+
 export interface StoryLink {
   type: LinkType;
   /** Always a story id, e.g. "S-4". */
@@ -68,6 +77,7 @@ export interface Story {
   /** Outgoing links only. Inverse direction is derived — see selectors.ts. */
   links?: StoryLink[];
   notes?: Note[];
+  attachments?: Attachment[];
   created?: IsoDate;
   completedAt?: IsoDate;
 }
@@ -84,6 +94,7 @@ export interface Task {
   estimate?: number | null;
   tags?: string[];
   notes?: Note[];
+  attachments?: Attachment[];
   created?: IsoDate;
   completedAt?: IsoDate;
 }

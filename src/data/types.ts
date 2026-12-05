@@ -1,4 +1,7 @@
-import type { Board, Settings } from '@/types/board';
+import type { Attachment, Board, Settings } from '@/types/board';
+
+/** Maximum per-file attachment size (5 MiB) enforced across both backends. */
+export const MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024;
 
 /**
  * THE PERSISTENCE CONTRACT.
@@ -63,6 +66,8 @@ export interface Capabilities {
   perUserSettings: boolean;
   /** The data lives in a file the user can open in an editor. */
   fileBacked: boolean;
+  /** Supports attaching binary files to stories and tasks. */
+  attachments: boolean;
 }
 
 /** What changed, so the store can decide whether to re-read. */
@@ -87,6 +92,13 @@ export interface DataSource {
   listBackups(): Promise<BackupEntry[]>;
   /** Snapshots are re-validated on restore, so a corrupt one cannot be reinstated. */
   restoreBackup(name: string): Promise<void>;
+
+  /** Persist a file's binary payload and return its metadata record. */
+  uploadAttachment(file: File): Promise<Attachment>;
+  /** Retrieve an attachment's binary payload as a Blob. */
+  downloadAttachment(attachment: Attachment): Promise<Blob>;
+  /** Delete an attachment's stored binary payload. Non-fatal if already gone. */
+  deleteAttachment(attachmentId: string): Promise<void>;
 
   /** Subscribe to changes made outside this tab. Returns an unsubscribe fn. */
   subscribe(onChange: (event: ChangeEvent) => void): () => void;

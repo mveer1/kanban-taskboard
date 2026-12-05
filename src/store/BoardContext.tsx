@@ -8,7 +8,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import type { Board, Project, Settings, Status, Story, TagDef, Task } from '@/types/board';
+import type { Attachment, Board, Project, Settings, Status, Story, TagDef, Task } from '@/types/board';
 import { DataError, type DataSource } from '@/data/types';
 import { useDataSource } from '@/data/useDataSource';
 import { isGuestPlaceholderProfile, normalizeSettings } from '@/data/starter';
@@ -81,6 +81,11 @@ interface BoardContextValue {
   deleteTag(label: string): void;
   /** Adds an in-use but unregistered label to the registry. */
   registerTag(label: string, color: string): void;
+
+  /* attachments */
+  uploadAttachment(file: File): Promise<Attachment>;
+  downloadAttachment(attachment: Attachment): Promise<Blob>;
+  deleteAttachment(attachmentId: string): Promise<void>;
 
   /* settings */
   updateSettings(patch: Partial<Settings>): void;
@@ -394,6 +399,7 @@ export function BoardProvider({ children }: { children: ReactNode }) {
             title: `${source.title} (copy)`,
             links: [],
             notes: [],
+            attachments: [],
             created: today(),
             completedAt: null,
           },
@@ -410,6 +416,7 @@ export function BoardProvider({ children }: { children: ReactNode }) {
             id: nextId('T-', taskAccumulator),
             storyId: newId,
             notes: [],
+            attachments: [],
             created: today(),
           };
           taskAccumulator.push(task);
@@ -455,6 +462,7 @@ export function BoardProvider({ children }: { children: ReactNode }) {
             id: newId,
             title: `${source.title} (copy)`,
             notes: [],
+            attachments: [],
             created: today(),
             completedAt: null,
           },
@@ -529,6 +537,23 @@ export function BoardProvider({ children }: { children: ReactNode }) {
             ? b
             : { ...b, tags: [...(b.tags ?? []), { label, color, description: null }] },
         ),
+
+      uploadAttachment: async (file) => {
+        if (!source) throw new DataError('Board is not ready yet.', 'network');
+        if (!canEdit) throw new DataError('You have read-only access to this workspace.', 'permission');
+        return source.uploadAttachment(file);
+      },
+
+      downloadAttachment: async (attachment) => {
+        if (!source) throw new DataError('Board is not ready yet.', 'network');
+        return source.downloadAttachment(attachment);
+      },
+
+      deleteAttachment: async (attachmentId) => {
+        if (!source) throw new DataError('Board is not ready yet.', 'network');
+        if (!canEdit) throw new DataError('You have read-only access to this workspace.', 'permission');
+        await source.deleteAttachment(attachmentId);
+      },
 
       updateSettings: (patch) => {
         setSettings((prev) => {

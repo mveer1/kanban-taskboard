@@ -52,6 +52,20 @@ describe('validateBoard — accepts valid input', () => {
       validateBoard({ meta: { version: 3 }, projects: [], tags: [], stories: [], tasks: [] }).ok,
     ).toBe(true);
   });
+
+  it('accepts stories and tasks with valid attachments', () => {
+    const board = base();
+    const att = {
+      id: 'att_abc123_def456',
+      name: 'spec.pdf',
+      mimeType: 'application/pdf',
+      size: 4096,
+      addedAt: '2026-12-05',
+    };
+    board.stories[0].attachments = [att];
+    board.tasks[0].attachments = [{ ...att, id: 'att_task_1', name: 'notes.txt', mimeType: 'text/plain', size: 128 }];
+    expect(validateBoard(board)).toEqual({ ok: true, errors: [] });
+  });
 });
 
 describe('validateBoard — rejects malformed input', () => {

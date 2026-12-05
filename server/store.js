@@ -15,6 +15,7 @@ import {
   BOARD_FILE,
   SETTINGS_FILE,
   BACKUP_DIR,
+  ATTACHMENTS_DIR,
   DATA_DIR,
   BOARD_SEED_FILE,
   SETTINGS_SEED_FILE,
@@ -30,11 +31,11 @@ const PROJECT_KEYS = ['id', 'label', 'color', 'description'];
 const TAG_KEYS = ['label', 'color', 'description'];
 const STORY_KEYS = [
   'id', 'title', 'description', 'status', 'project', 'priority',
-  'due', 'estimate', 'tags', 'links', 'notes', 'created', 'completedAt',
+  'due', 'estimate', 'tags', 'links', 'notes', 'attachments', 'created', 'completedAt',
 ];
 const TASK_KEYS = [
   'id', 'storyId', 'title', 'description', 'status', 'priority',
-  'due', 'estimate', 'tags', 'notes', 'created', 'completedAt',
+  'due', 'estimate', 'tags', 'notes', 'attachments', 'created', 'completedAt',
 ];
 
 const j = (v) => (Array.isArray(v) ? inlineArray(v) : JSON.stringify(v ?? null));
@@ -62,12 +63,17 @@ function storyBlock(s, indent) {
   for (const k of STORY_KEYS) {
     if (s[k] === undefined) continue;
 
-    if (k === 'links' || k === 'notes') {
+    if (k === 'links' || k === 'notes' || k === 'attachments') {
       const arr = s[k] ?? [];
       if (arr.length === 0) {
         lines.push(`${inner}${JSON.stringify(k)}: []`);
       } else {
-        const keys = k === 'links' ? ['type', 'target'] : ['date', 'text'];
+        const keys =
+          k === 'links'
+            ? ['type', 'target']
+            : k === 'notes'
+              ? ['date', 'text']
+              : ['id', 'name', 'mimeType', 'size', 'addedAt'];
         const items = arr.map((o) => `${deep}${inlineObject(o, keys)}`).join(',\n');
         lines.push(`${inner}${JSON.stringify(k)}: [\n${items}\n${inner}]`);
       }
@@ -316,6 +322,45 @@ export async function restoreBackup(name) {
  * editing the file directly — and invoke `onChange` so the server can push a
  * reload to connected clients. Our own writes are filtered out.
  */
+/* ------------------------------------------------------------------ *
+ * Attachment binary storage (data/attachments/<id>)
+ * ------------------------------------------------------------------ */
+
+const SAFE_ATTACHMENT_ID = /^[A-Za-z0-9_-]+$/;
+
+export async function saveAttachmentFile(id, buffer) {
+  if (!SAFE_ATTACHMENT_ID.test(id)) throw new Error('Invalid attachment id');
+  await fs.mkdir(ATTACHMENTS_DIR, { recursive: true });
+  const file = join(ATTACHMENTS_DIR, id);
+  const tmp = `${file}.tmp`;
+  const handle = await fs.open(tmp, 'w');
+  try {
+    await handle.writeFile(buffer);
+    await handle.sync();
+  } finally {
+    await handle.close();
+  }
+  await fs.rename(tmp, file);
+}
+
+export async function readAttachmentFile(id) {
+  if (!SAFE_ATTACHMENT_ID.test(id)) return null;
+  const file = join(ATTACHMENTS_DIR, id);
+  try {
+    return await fs.readFile(file);
+  } catch (err) {
+    if (err.code === 'ENOENT') return null;
+    throw err;
+  }
+}
+
+export async function deleteAttachmentFile(id) {
+  if (!SAFE_ATTACHMENT_ID.test(id)) return;
+  await fs.unlink(join(ATTACHMENTS_DIR, id)).catch((err) => {
+    if (err.code !== 'ENOENT') throw err;
+  });
+}
+
 export function watchBoardFile(onChange) {
   let timer = null;
   const watcher = watch(DATA_DIR, (_event, filename) => {

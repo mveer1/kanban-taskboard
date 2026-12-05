@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import type { Note, Priority, Status, Task } from '@/types/board';
+import { useRef, useState } from 'react';
+import type { Attachment, Note, Priority, Status, Task } from '@/types/board';
 import { COLUMNS, PRIORITIES } from '@/config/columns';
 import { findTask, nextId, today, withStatus } from '@/store/selectors';
 import { useBoard, useBoardStore } from '@/store/BoardContext';
@@ -7,18 +7,22 @@ import { useUi } from '@/store/UiContext';
 import { useToast } from '@/components/ui/Toast';
 import { Field, FieldRow, Modal } from '@/components/ui/Modal';
 import { TagPicker } from '@/components/ui/TagPicker';
+import { AttachmentsPanel } from '@/components/ui/AttachmentsPanel';
 import { NotesEditor } from './NotesEditor';
 
 /** Create or edit a task. Mounted only while `ui.taskEditor` is set. */
 export function TaskEditor() {
   const { board } = useBoard();
-  const { createTask, updateTask } = useBoardStore();
+  const { createTask, updateTask, deleteAttachment, canEdit } = useBoardStore();
   const ui = useUi();
   const notify = useToast();
 
   const target = ui.taskEditor!;
   const existing = target.taskId ? findTask(board, target.taskId) : undefined;
   const isNew = !existing;
+
+  const uploadedInSessionRef = useRef<Set<string>>(new Set());
+  const removedOnSaveRef = useRef<Set<string>>(new Set());
 
   const [draft, setDraft] = useState<Task>(
     existing ?? {
@@ -32,6 +36,7 @@ export function TaskEditor() {
       estimate: null,
       tags: [],
       notes: [],
+      attachments: [],
       created: today(),
       completedAt: null,
     },
@@ -39,6 +44,13 @@ export function TaskEditor() {
 
   const set = <K extends keyof Task>(key: K, value: Task[K]) =>
     setDraft((d) => ({ ...d, [key]: value }));
+
+  const cancel = () => {
+    for (const id of uploadedInSessionRef.current) {
+      void deleteAttachment(id).catch(() => {});
+    }
+    ui.closeTaskEditor();
+  };
 
   const save = () => {
     if (!draft.title.trim()) {
@@ -59,6 +71,9 @@ export function TaskEditor() {
       updateTask(payload.id, payload);
       notify(`“${payload.title}” saved`);
     }
+    for (const id of removedOnSaveRef.current) {
+      void deleteAttachment(id).catch(() => {});
+    }
     ui.toggleExpanded(payload.storyId);
     ui.closeTaskEditor();
   };
@@ -66,7 +81,7 @@ export function TaskEditor() {
   return (
     <Modal
       open
-      onClose={ui.closeTaskEditor}
+      onClose={cancel}
       title={isNew ? 'New task' : 'Edit task'}
       subtitle="A task is a single day's work inside a story."
       footer={
@@ -75,7 +90,7 @@ export function TaskEditor() {
             {isNew ? 'Create task' : 'Save changes'}
           </button>
           <span className="spacer" />
-          <button className="ghost" onClick={ui.closeTaskEditor}>
+          <button className="ghost" onClick={cancel}>
             Cancel
           </button>
         </>
@@ -155,6 +170,30 @@ export function TaskEditor() {
 
       <Field label="Tags">
         <TagPicker value={draft.tags ?? []} onChange={(tags) => set('tags', tags)} />
+      </Field>
+
+      <Field label="Attachments">
+        <AttachmentsPanel
+          compact
+          attachments={draft.attachments ?? []}
+          readOnly={!canEdit}
+          onAdd={(att: Attachment) => {
+            uploadedInSessionRef.current.add(att.id);
+            setDraft((d) => ({ ...d, attachments: [...(d.attachments ?? []), att] }));
+          }}
+          onRemove={(att: Attachment) => {
+            if (uploadedInSessionRef.current.has(att.id)) {
+              uploadedInSessionRef.current.delete(att.id);
+              void deleteAttachment(att.id).catch(() => {});
+            } else {
+              removedOnSaveRef.current.add(att.id);
+            }
+            setDraft((d) => ({
+              ...d,
+              attachments: (d.attachments ?? []).filter((a) => a.id !== att.id),
+            }));
+          }}
+        />
       </Field>
 
       <Field label="Notes / activity">

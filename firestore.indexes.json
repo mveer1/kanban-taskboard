@@ -30,6 +30,16 @@
       "collectionGroup": "backups",
       "fieldPath": "data",
       "indexes": []
+    },
+    {
+      "collectionGroup": "attachments",
+      "fieldPath": "data",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "chunks",
+      "fieldPath": "data",
+      "indexes": []
     }
   ]
 }

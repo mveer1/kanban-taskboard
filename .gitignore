@@ -32,6 +32,7 @@ ui-debug.log
 data/board.json
 data/settings.json
 data/backups/
+data/attachments/
 
 # IDE / editor
 .vscode/*

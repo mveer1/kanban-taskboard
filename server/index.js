@@ -11,6 +11,7 @@ import express from 'express';
 import { existsSync } from 'node:fs';
 import { boardRouter } from './routes/board.js';
 import { settingsRouter } from './routes/settings.js';
+import { attachmentsRouter } from './routes/attachments.js';
 import { ensureDataFiles, watchBoardFile } from './store.js';
 import { DIST_DIR } from './paths.js';
 
@@ -22,11 +23,12 @@ const app = express();
 // before the first request can arrive.
 await ensureDataFiles();
 
-app.use(express.json({ limit: '8mb' }));
+app.use(express.json({ limit: '10mb' }));
 
 app.get('/api/health', (_req, res) => res.json({ ok: true, port: PORT }));
 app.use('/api', boardRouter);
 app.use('/api', settingsRouter);
+app.use('/api', attachmentsRouter);
 
 /* ------------------------------------------------------------------ *
  * Server-sent events: notify clients when board.json changes on disk.

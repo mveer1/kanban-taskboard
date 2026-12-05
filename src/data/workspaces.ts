@@ -411,7 +411,12 @@ export async function leaveWorkspace(workspaceId: string, uid: string): Promise<
 export async function deleteWorkspace(workspaceId: string): Promise<void> {
   const db = getDb();
   try {
-    for (const sub of ['state', 'backups', 'members', 'invites']) {
+    // Delete attachment chunks before deleting attachment docs.
+    const attachmentsSnap = await getDocs(collection(db, paths.attachments(workspaceId)));
+    for (const attDoc of attachmentsSnap.docs) {
+      await deleteCollection(db, `${paths.attachments(workspaceId)}/${attDoc.id}/chunks`);
+    }
+    for (const sub of ['state', 'backups', 'attachments', 'members', 'invites']) {
       await deleteCollection(db, `${paths.workspace(workspaceId)}/${sub}`);
     }
     await deleteDoc(doc(db, paths.workspace(workspaceId)));

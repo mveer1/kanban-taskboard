@@ -1,7 +1,8 @@
-import type { Board, Settings } from '@/types/board';
+import type { Attachment, Board, Settings } from '@/types/board';
 import { api, ApiError, subscribeToBoardChanges } from '@/api/client';
 import {
   DataError,
+  MAX_ATTACHMENT_BYTES,
   type BackupEntry,
   type BoardSnapshot,
   type Capabilities,
@@ -9,6 +10,15 @@ import {
   type DataSource,
   type SaveOutcome,
 } from './types';
+
+function bytesToBase64(bytes: Uint8Array): string {
+  let binary = '';
+  const step = 0x8000;
+  for (let i = 0; i < bytes.length; i += step) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + step));
+  }
+  return btoa(binary);
+}
 
 /**
  * The original file-backed backend, behind the DataSource interface.
@@ -28,6 +38,7 @@ const CAPABILITIES: Capabilities = {
   realtime: true,
   perUserSettings: false,
   fileBacked: true,
+  attachments: true,
 };
 
 /** Translate transport failures into the shared error type. */
@@ -99,6 +110,41 @@ export function createLocalDataSource(): DataSource {
     async restoreBackup(name: string): Promise<void> {
       try {
         await api.restoreBackup(name);
+      } catch (err) {
+        throw toDataError(err);
+      }
+    },
+
+    async uploadAttachment(file: File): Promise<Attachment> {
+      if (file.size > MAX_ATTACHMENT_BYTES) {
+        throw new DataError(
+          `File "${file.name}" exceeds the ${(MAX_ATTACHMENT_BYTES / (1024 * 1024)).toFixed(0)} MB limit.`,
+          'validation',
+        );
+      }
+      try {
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        return await api.uploadAttachment({
+          name: file.name || 'attachment',
+          mimeType: file.type || 'application/octet-stream',
+          dataBase64: bytesToBase64(bytes),
+        });
+      } catch (err) {
+        throw toDataError(err);
+      }
+    },
+
+    async downloadAttachment(attachment: Attachment): Promise<Blob> {
+      try {
+        return await api.downloadAttachment(attachment);
+      } catch (err) {
+        throw toDataError(err);
+      }
+    },
+
+    async deleteAttachment(attachmentId: string): Promise<void> {
+      try {
+        await api.deleteAttachment(attachmentId);
       } catch (err) {
         throw toDataError(err);
       }

@@ -27,7 +27,11 @@ export function StoryCardCompact({ story }: { story: Story }) {
   const project = findProject(board, story.project);
   const progress = storyProgress(board, story.id);
   const blocked = story.status !== 'done' && blockerIds(board, story.id).length > 0;
-  const taskCount = tasksOfStory(board, story.id).length;
+  const tasks = tasksOfStory(board, story.id);
+  const taskCount = tasks.length;
+  const attachmentCount =
+    (story.attachments?.length ?? 0) +
+    tasks.reduce((sum, t) => sum + (t.attachments?.length ?? 0), 0);
 
   return (
     <article
@@ -55,6 +59,14 @@ export function StoryCardCompact({ story }: { story: Story }) {
           <span className="sid">no tasks</span>
         )}
         <DueChip due={story.due} status={story.status} />
+        {attachmentCount > 0 ? (
+          <span
+            className="sid"
+            title={`${attachmentCount} file${attachmentCount > 1 ? 's' : ''} attached`}
+          >
+            📎{attachmentCount}
+          </span>
+        ) : null}
         {blocked ? <span className="compact-block" title="Blocked">⚠</span> : null}
       </div>
     </article>

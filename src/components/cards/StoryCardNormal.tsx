@@ -44,6 +44,9 @@ export function StoryCardNormal({ story }: { story: Story }) {
   const blockers = story.status === 'done' ? [] : blockerIds(board, story.id);
   const links = allLinks(board, story);
   const expanded = ui.isExpanded(story.id);
+  const attachmentCount =
+    (story.attachments?.length ?? 0) +
+    tasks.reduce((sum, t) => sum + (t.attachments?.length ?? 0), 0);
 
   return (
     <article
@@ -65,6 +68,14 @@ export function StoryCardNormal({ story }: { story: Story }) {
           <TagList tags={story.tags} max={3} />
           <EstimateChip estimate={story.estimate} />
           <DueChip due={story.due} status={story.status} />
+          {attachmentCount > 0 ? (
+            <span
+              className="tag-soft"
+              title={`${attachmentCount} file${attachmentCount > 1 ? 's' : ''} attached`}
+            >
+              📎 {attachmentCount}
+            </span>
+          ) : null}
         </div>
 
         {tasks.length > 0 ? (

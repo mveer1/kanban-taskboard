@@ -11,6 +11,7 @@ export function TaskRow({ task }: { task: Task }) {
   const ui = useUi();
   const { openTaskMenu, requestDeleteTask } = useTaskMenu();
   const noteCount = task.notes?.length ?? 0;
+  const attachmentCount = task.attachments?.length ?? 0;
 
   return (
     <div
@@ -34,6 +35,17 @@ export function TaskRow({ task }: { task: Task }) {
             <span className="tag-soft">
               {noteCount} note{noteCount > 1 ? 's' : ''}
             </span>
+          ) : null}
+          {attachmentCount > 0 ? (
+            <button
+              type="button"
+              className="tag-soft"
+              style={{ cursor: 'pointer' }}
+              title={`${attachmentCount} file${attachmentCount > 1 ? 's' : ''} attached — click to view`}
+              onClick={() => ui.openTaskEditor({ taskId: task.id, storyId: task.storyId })}
+            >
+              📎 {attachmentCount}
+            </button>
           ) : null}
         </div>
       </div>

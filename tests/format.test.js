@@ -81,6 +81,20 @@ describe('formatBoard — output is valid and lossless', () => {
     ]);
   });
 
+  it('preserves story and task attachments across round-trips', () => {
+    const input = board();
+    input.stories[0].attachments = [
+      { id: 'att_1', name: 'design.png', mimeType: 'image/png', size: 2048, addedAt: '2026-12-05' },
+    ];
+    input.tasks[0].attachments = [
+      { id: 'att_2', name: 'log.txt', mimeType: 'text/plain', size: 512, addedAt: '2026-12-05' },
+    ];
+    const out = roundTrip(input);
+    expect(out.stories[0].attachments).toEqual(input.stories[0].attachments);
+    expect(out.tasks[1].attachments).toEqual(input.tasks[0].attachments);
+    expect(validateBoard(out).ok).toBe(true);
+  });
+
   it('escapes quotes, backslashes, and newlines correctly', () => {
     const out = roundTrip(board());
     expect(out.stories[0].title).toBe('With "quotes" and \\backslash');
