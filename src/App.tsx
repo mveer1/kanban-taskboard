@@ -13,6 +13,7 @@ import { BottomNav } from './components/shell/BottomNav';
 import { TopBar } from './components/shell/TopBar';
 import { BoardView } from './components/board/Board';
 import { StoryListView } from './components/tasks/StoryListView';
+import { WhiteboardView } from './components/whiteboard/WhiteboardView';
 import { StatsPanel } from './components/stats/StatsPanel';
 import { InsightsView } from './components/stats/InsightsView';
 import { SettingsPage } from './components/settings/SettingsPage';
@@ -31,9 +32,10 @@ import './App.css';
 
 const VIEW_META: Record<View, { title: string; subtitle: string }> = {
   board: { title: 'Board', subtitle: 'Projects → Stories → Tasks' },
-  tasks: { title: 'Tasks', subtitle: 'A simple list of everything' },
+  tasks: { title: 'Tasks', subtitle: 'A focused list of everything across projects' },
+  whiteboard: { title: 'Whiteboard', subtitle: 'Shared real-time collaborative canvas' },
   insights: { title: 'Insights', subtitle: 'Progress metrics and story dependencies' },
-  settings: { title: 'Settings', subtitle: 'Preferences, appearance, and data' },
+  settings: { title: 'Settings', subtitle: 'Preferences, appearance, and workspace data' },
 };
 
 /** Loading and error states before the store has data. */
@@ -105,8 +107,6 @@ function Shell() {
   useEffect(() => {
     if (!invitePromptId || !isFirebaseBackend || ws.loading) return;
 
-    // If the user opened an invite link while in a guest session, keep the
-    // invite id in sessionStorage so it resolves right after they sign in.
     if (user?.isAnonymous) {
       notify('Sign in with your invited email to accept this workspace invitation', 'error');
       setInvitePromptId(null);
@@ -154,6 +154,7 @@ function Shell() {
       },
       { key: 'b', description: 'Go to Board', run: () => setView('board') },
       { key: 'k', description: 'Go to Tasks (simple list)', run: () => setView('tasks') },
+      { key: 'w', description: 'Go to Whiteboard', run: () => setView('whiteboard') },
       { key: 'g', description: 'Go to Insights (graph)', run: () => setView('insights') },
       { key: ',', description: 'Go to Settings', run: () => setView('settings') },
       { key: 'p', description: 'Manage projects', run: () => ui.setProjectEditorOpen(true) },
@@ -183,7 +184,9 @@ function Shell() {
     [ui, visible, board.stories, canEdit],
   );
 
-  useHotkeys(hotkeys, settings.shortcuts.enabled);
+  // Suspend board single-key shortcuts while using the Whiteboard canvas so
+  // canvas tool hotkeys (p=pen, t=text, e=eraser, l=line, etc.) work cleanly.
+  useHotkeys(hotkeys, settings.shortcuts.enabled && view !== 'whiteboard');
 
   return (
     <div className="app">
@@ -191,7 +194,19 @@ function Shell() {
         view={view}
         onNavigate={setView}
         profile={settings.profile}
-        counts={{ stories: board.stories.length, tasks: board.tasks.length }}
+        workspaceName={ws.active?.name}
+        counts={{
+          stories: board.stories.length,
+          tasks: board.tasks.length,
+          projects: board.projects.length,
+          tags: board.tags.length,
+        }}
+        showMembers={Boolean(store.source?.capabilities.workspaces)}
+        memberCount={ws.active?.memberCount}
+        inviteCount={ws.invites.length}
+        onOpenProjects={() => ui.setProjectEditorOpen(true)}
+        onOpenTags={() => ui.setTagEditorOpen(true)}
+        onOpenMembers={() => ui.setMembersOpen(true)}
         onReload={store.saveNow}
       />
 
@@ -220,7 +235,7 @@ function Shell() {
           }
         />
 
-        <main className="content">
+        <main className={`content${view === 'whiteboard' ? ' content-fullbleed' : ''}`}>
           {view === 'board' ? (
             <>
               <BoardView />
@@ -234,6 +249,7 @@ function Shell() {
           ) : null}
 
           {view === 'tasks' ? <StoryListView /> : null}
+          {view === 'whiteboard' ? <WhiteboardView /> : null}
           {view === 'insights' ? <InsightsView /> : null}
           {view === 'settings' ? <SettingsPage hotkeys={hotkeys} /> : null}
         </main>
@@ -318,14 +334,9 @@ export function App() {
   const auth = useAuth();
   const workspaces = useWorkspaces();
 
-  // Capture ?invite=<wid> before LoginScreen or mobile OAuth redirects strip it.
   useEffect(() => {
     if (isFirebaseBackend) readAndPersistInviteParam();
   }, []);
-
-  // Gate in dependency order: config, then session, then workspace, then data.
-  // Each stage needs the previous one, so checking them in any other order shows
-  // a misleading message — "loading your board" while actually signed out.
 
   if (!backendReady()) return <SetupScreen />;
 

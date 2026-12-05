@@ -8,13 +8,17 @@ rules_version = '2';
  * with their own token, so every restriction that matters is written here.
  *
  * Model:
- *   workspaces/{wid}                    members map is the source of truth
- *   workspaces/{wid}/state/board        the board document
- *   workspaces/{wid}/backups/{id}       snapshots
- *   workspaces/{wid}/members/{uid}      display names for the member list
- *   workspaces/{wid}/invites/{email}    pending invitations
- *   users/{uid}                         profile and last-used workspace
- *   users/{uid}/prefs/{doc}             this user's preferences
+ *   workspaces/{wid}                                    members map is the source of truth
+ *   workspaces/{wid}/state/board                        the board document
+ *   workspaces/{wid}/backups/{id}                       snapshots
+ *   workspaces/{wid}/attachments/{id}                   inline or chunked attachments (board & whiteboard images)
+ *   workspaces/{wid}/whiteboards/{wbId}                 workspace whiteboards
+ *   workspaces/{wid}/whiteboards/{wbId}/objects/{oid}   individual canvas objects (incremental sync)
+ *   workspaces/{wid}/whiteboards/{wbId}/presence/{sid}  ephemeral live collaborator cursors & selection
+ *   workspaces/{wid}/members/{uid}                      display names for the member list
+ *   workspaces/{wid}/invites/{email}                    pending invitations
+ *   users/{uid}                                         profile and last-used workspace
+ *   users/{uid}/prefs/{doc}                             this user's preferences
  *
  * What these rules do NOT do: validate the board's contents. The board is stored
  * as a JSON string so it round-trips exactly, which means rules cannot inspect
@@ -215,6 +219,40 @@ service cloud.firestore {
             && request.resource.data.data.size() < 900000;
           allow update: if false;
           allow delete: if isEditor(wid);
+        }
+      }
+
+      /* ---------------- whiteboards ---------------- */
+
+      match /whiteboards/{wbId} {
+        allow read: if isMember(wid);
+        allow create, update: if isEditor(wid)
+          && request.resource.data.name is string
+          && request.resource.data.name.size() > 0
+          && request.resource.data.name.size() <= 120;
+        allow delete: if isEditor(wid);
+
+        match /objects/{objId} {
+          allow read: if isMember(wid);
+          allow create, update: if isEditor(wid)
+            && request.resource.data.type in ['stroke', 'sticky', 'rect', 'ellipse', 'line', 'arrow', 'text', 'image']
+            && request.resource.data.x is number
+            && request.resource.data.y is number
+            && request.resource.data.w is number
+            && request.resource.data.h is number
+            && request.resource.data.zIndex is number;
+          allow delete: if isEditor(wid);
+        }
+
+        match /presence/{sessionId} {
+          allow read: if isMember(wid);
+          // Any workspace member (including viewers) may publish their own live cursor.
+          allow create, update: if isMember(wid)
+            && request.resource.data.uid == request.auth.uid
+            && request.resource.data.cursorX is number
+            && request.resource.data.cursorY is number;
+          allow delete: if isMember(wid)
+            && (resource == null || resource.data.uid == request.auth.uid || isEditor(wid));
         }
       }
 

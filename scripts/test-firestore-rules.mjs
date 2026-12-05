@@ -199,7 +199,70 @@ test('9. Accepted editor can upload and read an attachment', async () => {
   assert.equal(readRes.status, 200, `Attachment read failed: ${readRes.status}`);
 });
 
-test('10. Editor can leave workspace and loses access afterwards', async () => {
+test('10. Accepted editor can create whiteboard, add objects, and publish presence', async () => {
+  const wbRes = await req(editorToken, 'PATCH', `/workspaces/${wid}/whiteboards/main`, {
+    fields: {
+      name: s('Main Whiteboard'),
+      createdBy: s('editor-1'),
+      updatedBy: s('editor-1'),
+    },
+  });
+  assert.equal(wbRes.status, 200, `Whiteboard write failed: ${wbRes.status} ${JSON.stringify(wbRes.body)}`);
+
+  const objRes = await req(editorToken, 'PATCH', `/workspaces/${wid}/whiteboards/main/objects/stk_1`, {
+    fields: {
+      type: s('sticky'),
+      x: i(100),
+      y: i(120),
+      w: i(180),
+      h: i(160),
+      zIndex: i(1),
+      color: s('#18181b'),
+      fill: s('#fef08a'),
+      text: s('Brainstorm note'),
+      rev: i(1),
+      updatedAt: i(Date.now()),
+      updatedBy: s('editor-1'),
+    },
+  });
+  assert.equal(objRes.status, 200, `Whiteboard object write failed: ${objRes.status} ${JSON.stringify(objRes.body)}`);
+
+  const presRes = await req(editorToken, 'PATCH', `/workspaces/${wid}/whiteboards/main/presence/sess_1`, {
+    fields: {
+      uid: s('editor-1'),
+      sessionId: s('sess_1'),
+      displayName: s('Editor User'),
+      color: s('#60a5fa'),
+      cursorX: i(240),
+      cursorY: i(180),
+      tool: s('select'),
+      lastSeenMs: i(Date.now()),
+    },
+  });
+  assert.equal(presRes.status, 200, `Presence write failed: ${presRes.status} ${JSON.stringify(presRes.body)}`);
+});
+
+test('11. Outsider is denied reading or writing workspace whiteboard & objects', async () => {
+  const readWb = await req(outsiderToken, 'GET', `/workspaces/${wid}/whiteboards/main`);
+  assert.equal(readWb.status, 403, `Expected 403, got ${readWb.status}`);
+
+  const readObj = await req(outsiderToken, 'GET', `/workspaces/${wid}/whiteboards/main/objects/stk_1`);
+  assert.equal(readObj.status, 403, `Expected 403, got ${readObj.status}`);
+
+  const writeObj = await req(outsiderToken, 'PATCH', `/workspaces/${wid}/whiteboards/main/objects/stk_evil`, {
+    fields: {
+      type: s('sticky'),
+      x: i(0),
+      y: i(0),
+      w: i(100),
+      h: i(100),
+      zIndex: i(2),
+    },
+  });
+  assert.equal(writeObj.status, 403, `Expected 403, got ${writeObj.status}`);
+});
+
+test('12. Editor can leave workspace and loses access afterwards', async () => {
   const leaveRes = await req(editorToken, 'PATCH', `/workspaces/${wid}?updateMask.fieldPaths=members&updateMask.fieldPaths=memberUids`, {
     fields: {
       members: map({ 'owner-1': s('owner') }),
@@ -210,6 +273,9 @@ test('10. Editor can leave workspace and loses access afterwards', async () => {
 
   const readAfter = await req(editorToken, 'GET', `/workspaces/${wid}`);
   assert.equal(readAfter.status, 403, `Expected 403 after leaving, got ${readAfter.status}`);
+
+  const readWbAfter = await req(editorToken, 'GET', `/workspaces/${wid}/whiteboards/main/objects/stk_1`);
+  assert.equal(readWbAfter.status, 403, `Expected 403 for whiteboard after leaving, got ${readWbAfter.status}`);
 });
 
 let passed = 0;

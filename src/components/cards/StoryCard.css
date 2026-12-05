@@ -1,14 +1,15 @@
-/* Shared by StoryCardCompact and StoryCardNormal. */
-
 .story-card {
   background: var(--card);
   border: 1px solid var(--border);
   border-radius: var(--r-md);
   overflow: hidden;
-  transition: border-color 0.12s, background 0.12s;
+  box-shadow: var(--shadow-card);
+  transition: border-color 0.14s var(--ease-out), background 0.14s var(--ease-out),
+    transform 0.14s var(--ease-out), box-shadow 0.14s var(--ease-out);
 }
 .story-card:hover {
   border-color: var(--border-strong);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.24);
 }
 .story-card.blocked {
   border-left: 3px solid var(--high);

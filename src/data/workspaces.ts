@@ -422,7 +422,13 @@ export async function deleteWorkspace(workspaceId: string): Promise<void> {
     for (const attDoc of attachmentsSnap.docs) {
       await deleteCollection(db, `${paths.attachments(workspaceId)}/${attDoc.id}/chunks`);
     }
-    for (const sub of ['state', 'backups', 'attachments', 'members', 'invites']) {
+    // Delete whiteboard subcollections (objects + presence) before deleting whiteboard docs.
+    const whiteboardsSnap = await getDocs(collection(db, `${paths.workspace(workspaceId)}/whiteboards`));
+    for (const wbDoc of whiteboardsSnap.docs) {
+      await deleteCollection(db, `${paths.workspace(workspaceId)}/whiteboards/${wbDoc.id}/objects`);
+      await deleteCollection(db, `${paths.workspace(workspaceId)}/whiteboards/${wbDoc.id}/presence`);
+    }
+    for (const sub of ['state', 'backups', 'attachments', 'whiteboards', 'members', 'invites']) {
       await deleteCollection(db, `${paths.workspace(workspaceId)}/${sub}`);
     }
     await deleteDoc(doc(db, paths.workspace(workspaceId)));

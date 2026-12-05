@@ -1,6 +1,7 @@
 .app {
   display: flex;
   min-height: 100vh;
+  background: var(--bg);
 }
 
 .main {
@@ -11,34 +12,43 @@
 }
 
 .content {
-  padding: 16px 20px 44px;
+  padding: 18px 24px 48px;
   flex: 1;
+  min-width: 0;
+}
+
+.content.content-fullbleed {
+  padding: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
 }
 
 @media (max-width: 640px) {
-  /* Clears the fixed bottom nav so the last card is not trapped underneath it. */
   .content {
     padding: 14px 12px calc(74px + env(safe-area-inset-bottom));
   }
+  .content.content-fullbleed {
+    padding: 0;
+  }
 }
 
-/* Stats live below the board, per the layout brief. */
 .board-stats {
-  margin-top: 26px;
-  padding-top: 18px;
+  margin-top: 28px;
+  padding-top: 20px;
   border-top: 1px solid var(--border);
 }
 .board-stats > .label {
   display: block;
-  margin-bottom: 11px;
+  margin-bottom: 12px;
 }
 
 .insights-graph {
-  margin-top: 20px;
+  margin-top: 22px;
 }
 .insights-graph > .label {
   display: block;
-  margin-bottom: 9px;
+  margin-bottom: 10px;
 }
 
 /* ---------- splash ---------- */
@@ -50,13 +60,14 @@
   min-height: 100vh;
   padding: 24px;
   text-align: center;
+  background: radial-gradient(circle at 50% 0%, color-mix(in srgb, var(--accent-brand) 10%, transparent), transparent 55%), var(--bg);
 }
 .splash h1 {
-  font-size: 1.1rem;
+  font-size: 1.15rem;
   margin-bottom: 7px;
 }
 .splash p {
-  font-size: 0.8rem;
+  font-size: 0.82rem;
   color: var(--text-dim);
 }
 .splash.error h1 {
@@ -64,14 +75,14 @@
 }
 .splash-hint {
   margin-top: 12px;
-  font-size: 0.73rem !important;
+  font-size: 0.74rem !important;
   color: var(--text-faint) !important;
 }
 .splash code {
   font-family: var(--mono);
   background: var(--card);
   border: 1px solid var(--border);
-  border-radius: 4px;
-  padding: 1px 5px;
+  border-radius: 5px;
+  padding: 2px 6px;
   font-size: 0.9em;
 }

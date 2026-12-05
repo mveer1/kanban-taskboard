@@ -1,64 +1,70 @@
 /**
- * Design tokens. Every color, radius, and spacing value in the app resolves
- * here — component CSS should never hardcode a hex value.
+ * Design tokens. Every color, radius, shadow, and spacing value in the app
+ * resolves here — component CSS should never hardcode hex values.
  *
- * Base theme is monochrome; pastels appear only on project tags, column
- * accents, and priority chips.
+ * Refined dark-first workspace palette inspired by Linear, Notion, and FigJam,
+ * with full light-mode and radius-scale parity.
  */
 
 :root {
   color-scheme: dark;
 
   /* surfaces, darkest to lightest */
-  --bg: #101013;
-  --surface-1: #151518;
-  --surface-2: #1b1b1f;
-  --card: #212126;
-  --card-hover: #27272d;
+  --bg: #0b0c10;
+  --surface-1: #111319;
+  --surface-2: #161922;
+  --card: #1b1f2a;
+  --card-hover: #222736;
+  --wb-bg: #0c0d12;
 
-  /*
-   * Column planes. Each column mixes its own accent into --col-surface, so the
-   * board reads as four tinted planes with the cards raised above them, rather
-   * than as cards floating on near-black. The tint percentages are separate
-   * tokens because light mode needs much less of them — see below.
-   */
-  --col-surface: #1a1a1f;
-  --col-surface-tint: 10%;
-  --col-head-tint: 18%;
-  --col-border-tint: 14%;
+  /* brand accent */
+  --accent-brand: #6366f1;
+  --accent-brand-hover: #7577f5;
+  --accent-brand-fg: #a5b4fc;
+
+  /* column planes */
+  --col-surface: #12151e;
+  --col-surface-tint: 6%;
+  --col-head-tint: 14%;
+  --col-border-tint: 16%;
 
   /* borders */
-  --border: #2b2b32;
-  --border-strong: #3a3a43;
+  --border: rgba(255, 255, 255, 0.08);
+  --border-strong: rgba(255, 255, 255, 0.15);
 
   /* text */
-  --text: #e9e9ec;
-  --text-dim: #9c9ca5;
-  --text-faint: #6a6a74;
+  --text: #eef0f6;
+  --text-dim: #9aa0b2;
+  --text-faint: #676d80;
 
   /* priority */
   --high: #f87171;
   --medium: #fbbf24;
-  --low: #6ee7b7;
+  --low: #34d399;
 
   /* column accents — mirrored in src/config/columns.ts */
-  --col-new: #93c5fd;
-  --col-active: #fcd34d;
-  --col-hold: #c4b5fd;
-  --col-done: #6ee7b7;
+  --col-new: #60a5fa;
+  --col-active: #fbbf24;
+  --col-hold: #a78bfa;
+  --col-done: #34d399;
 
   /* soft corners — Settings > Appearance swaps the scale */
-  --r-sm: 8px;
-  --r-md: 12px;
-  --r-lg: 16px;
+  --r-sm: 7px;
+  --r-md: 11px;
+  --r-lg: 15px;
   --r-pill: 999px;
 
-  --shadow-modal: 0 24px 60px rgba(0, 0, 0, 0.55);
+  /* elevation */
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.25);
+  --shadow-card: 0 2px 8px rgba(0, 0, 0, 0.22), 0 1px 0 rgba(255, 255, 255, 0.03) inset;
+  --shadow-modal: 0 28px 70px rgba(0, 0, 0, 0.65);
 
-  --sidebar-w: 216px;
-  --topbar-h: 56px;
+  --sidebar-w: 232px;
+  --topbar-h: 54px;
 
-  --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+
+  --font: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
   --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
 }
 
@@ -69,50 +75,41 @@
 }
 
 :root[data-radius='round'] {
-  --r-sm: 12px;
-  --r-md: 18px;
-  --r-lg: 24px;
+  --r-sm: 11px;
+  --r-md: 16px;
+  --r-lg: 22px;
 }
 
 :root[data-theme='light'] {
   color-scheme: light;
-  --bg: #f6f6f7;
+  --bg: #f4f6fa;
   --surface-1: #ffffff;
-  --surface-2: #f0f0f2;
+  --surface-2: #eef1f6;
   --card: #ffffff;
-  --card-hover: #f7f7f9;
-  --border: #e2e2e6;
-  --border-strong: #cbcbd2;
-  --text: #17171a;
-  --text-dim: #5c5c66;
-  --text-faint: #8b8b95;
-  --shadow-modal: 0 24px 60px rgba(0, 0, 0, 0.18);
+  --card-hover: #f7f8fc;
+  --wb-bg: #f4f5f8;
 
-  /*
-   * Deeper column accents. The dark-theme values are pastels chosen to glow on
-   * near-black; on a white header they land at 1.2–1.6:1, which is illegible.
-   * These are the same hues at a weight that clears 4.5:1 on the tinted headers.
-   *
-   * Anything that fills a shape with one of these — the done checkbox in
-   * StatusToggle.css — needs light ink in this theme, not the dark ink that works
-   * against a pastel.
-   */
+  --accent-brand: #4f46e5;
+  --accent-brand-hover: #4338ca;
+  --accent-brand-fg: #4338ca;
+
+  --border: rgba(15, 23, 42, 0.09);
+  --border-strong: rgba(15, 23, 42, 0.17);
+  --text: #111827;
+  --text-dim: #4b5563;
+  --text-faint: #7c8598;
+
+  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
+  --shadow-card: 0 1px 4px rgba(15, 23, 42, 0.06), 0 0 0 1px rgba(15, 23, 42, 0.03);
+  --shadow-modal: 0 24px 60px rgba(15, 23, 42, 0.18);
+
   --col-new: #1d4ed8;
-  --col-active: #7a4708;
-  --col-done: #036048;
+  --col-active: #b45309;
+  --col-done: #047857;
   --col-hold: #6d28d9;
 
-  /*
-   * Light mode inverts the relationship: the plane starts at pure white and sits
-   * *above* the page background, the standard card-on-page look.
-   *
-   * The tint has to stay small. These accents are deep, so mixing them into white
-   * darkens it — at 6% the amber plane landed on exactly the body's luminance and
-   * disappeared. 3% keeps all four planes reliably lighter than the page, and the
-   * lower header tint also buys back header contrast.
-   */
   --col-surface: #ffffff;
   --col-surface-tint: 3%;
-  --col-head-tint: 9%;
-  --col-border-tint: 26%;
+  --col-head-tint: 8%;
+  --col-border-tint: 22%;
 }

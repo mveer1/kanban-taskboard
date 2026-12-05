@@ -19,22 +19,26 @@ body {
   background: var(--bg);
   color: var(--text);
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
 }
 
 /* ---------- typography ---------- */
 
 h1 {
-  font-size: 1.05rem;
+  font-size: 1rem;
   font-weight: 600;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.02em;
 }
 h2 {
-  font-size: 0.95rem;
+  font-size: 0.94rem;
   font-weight: 600;
+  letter-spacing: -0.015em;
 }
 h3 {
   font-size: 0.8rem;
   font-weight: 600;
+  letter-spacing: -0.01em;
 }
 
 .mono {
@@ -43,8 +47,9 @@ h3 {
 
 .label {
   font-size: 0.62rem;
+  font-weight: 600;
   text-transform: uppercase;
-  letter-spacing: 0.07em;
+  letter-spacing: 0.075em;
   color: var(--text-faint);
 }
 
@@ -65,32 +70,46 @@ button {
   padding: 6px 11px;
   cursor: pointer;
   white-space: nowrap;
-  transition: background 0.12s, border-color 0.12s, color 0.12s;
+  transition: background 0.14s var(--ease-out), border-color 0.14s var(--ease-out),
+    color 0.14s var(--ease-out), box-shadow 0.14s var(--ease-out), transform 0.1s;
 }
 button:hover:not(:disabled) {
   background: var(--card-hover);
   border-color: var(--border-strong);
 }
+button:active:not(:disabled) {
+  transform: translateY(0.5px);
+}
 button:disabled {
-  opacity: 0.45;
+  opacity: 0.42;
   cursor: not-allowed;
 }
 button:focus-visible {
-  outline: 2px solid var(--col-new);
-  outline-offset: 1px;
+  outline: 2px solid var(--accent-brand);
+  outline-offset: 2px;
 }
 
 button.primary {
-  background: var(--text);
-  color: var(--bg);
-  border-color: var(--text);
+  background: var(--accent-brand);
+  color: #ffffff;
+  border-color: color-mix(in srgb, var(--accent-brand) 80%, #ffffff);
   font-weight: 600;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25), 0 1px 0 rgba(255, 255, 255, 0.16) inset;
 }
 button.primary:hover:not(:disabled) {
-  filter: brightness(1.12);
+  background: var(--accent-brand-hover);
+  border-color: var(--accent-brand-hover);
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--accent-brand) 35%, transparent);
 }
 button.ghost {
   background: transparent;
+  border-color: transparent;
+  color: var(--text-dim);
+}
+button.ghost:hover:not(:disabled) {
+  background: var(--card);
+  border-color: var(--border);
+  color: var(--text);
 }
 button.tiny {
   font-size: 0.68rem;
@@ -100,7 +119,7 @@ button.icon {
   background: none;
   border: none;
   color: var(--text-faint);
-  padding: 3px 6px;
+  padding: 4px 6px;
   border-radius: var(--r-sm);
   font-size: 0.72rem;
   line-height: 1;
@@ -112,7 +131,8 @@ button.icon:hover:not(:disabled) {
 }
 button.danger:hover:not(:disabled) {
   color: var(--high);
-  border-color: var(--high);
+  border-color: color-mix(in srgb, var(--high) 55%, transparent);
+  background: color-mix(in srgb, var(--high) 10%, transparent);
 }
 
 input[type='text'],
@@ -124,17 +144,20 @@ textarea {
   font: inherit;
   font-size: 0.78rem;
   width: 100%;
-  background: var(--card);
+  background: var(--surface-2);
   color: var(--text);
   border: 1px solid var(--border);
   border-radius: var(--r-sm);
-  padding: 6px 9px;
+  padding: 7px 10px;
   outline: none;
+  transition: border-color 0.14s, box-shadow 0.14s, background 0.14s;
 }
 input:focus,
 select:focus,
 textarea:focus {
-  border-color: var(--border-strong);
+  border-color: var(--accent-brand);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-brand) 18%, transparent);
+  background: var(--card);
 }
 textarea {
   resize: vertical;
@@ -148,19 +171,22 @@ textarea {
 /* ---------- scrollbars ---------- */
 
 ::-webkit-scrollbar {
-  width: 10px;
-  height: 10px;
+  width: 9px;
+  height: 9px;
 }
 ::-webkit-scrollbar-track {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: var(--border);
+  background: var(--border-strong);
   border-radius: var(--r-pill);
-  border: 2px solid var(--bg);
+  border: 2px solid transparent;
+  background-clip: content-box;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: var(--border-strong);
+  background: var(--text-faint);
+  border: 2px solid transparent;
+  background-clip: content-box;
 }
 
 /* ---------- shared atoms ---------- */
@@ -168,23 +194,24 @@ textarea {
 .chip {
   font-size: 0.68rem;
   font-weight: 500;
-  padding: 3px 10px;
+  padding: 3.5px 10px;
   border-radius: var(--r-pill);
   border: 1px solid var(--border);
-  background: var(--card);
+  background: var(--surface-2);
   color: var(--text-dim);
   cursor: pointer;
   user-select: none;
-  transition: all 0.12s;
+  transition: all 0.14s var(--ease-out);
 }
 .chip:hover {
   border-color: var(--border-strong);
+  background: var(--card-hover);
   color: var(--text);
 }
 .chip.on {
-  background: var(--text);
-  color: var(--bg);
-  border-color: var(--text);
+  background: var(--accent-brand);
+  color: #ffffff;
+  border-color: var(--accent-brand);
   font-weight: 600;
 }
 .chip .swatch-dot {
@@ -202,7 +229,7 @@ textarea {
   font-weight: 600;
   padding: 2px 8px;
   border-radius: var(--r-sm);
-  color: #17171a;
+  color: #121318;
   white-space: nowrap;
 }
 
@@ -221,31 +248,32 @@ textarea {
 .prio {
   font-size: 0.62rem;
   font-weight: 600;
-  padding: 1px 7px;
+  padding: 1.5px 7px;
   border-radius: var(--r-sm);
   border: 1px solid;
   text-transform: capitalize;
 }
 .prio.high {
   color: var(--high);
-  border-color: #5c2626;
-  background: #2a1717;
+  border-color: color-mix(in srgb, var(--high) 34%, transparent);
+  background: color-mix(in srgb, var(--high) 12%, transparent);
 }
 .prio.medium {
   color: var(--medium);
-  border-color: #574119;
-  background: #2a2113;
+  border-color: color-mix(in srgb, var(--medium) 34%, transparent);
+  background: color-mix(in srgb, var(--medium) 12%, transparent);
 }
 .prio.low {
   color: var(--low);
-  border-color: #1f4d3c;
-  background: #14251f;
+  border-color: color-mix(in srgb, var(--low) 34%, transparent);
+  background: color-mix(in srgb, var(--low) 12%, transparent);
 }
 
 .due {
   font-size: 0.62rem;
   color: var(--text-faint);
   white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 .due.soon {
   color: var(--medium);

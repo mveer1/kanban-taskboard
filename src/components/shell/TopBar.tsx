@@ -1,6 +1,7 @@
 import type { Profile } from '@/types/board';
 import type { SaveState } from '@/store/BoardContext';
 import { useBoardStore } from '@/store/BoardContext';
+import { useWorkspaces } from '@/store/WorkspaceContext';
 import { UserMenu } from './UserMenu';
 import { WorkspaceSwitcher } from './WorkspaceSwitcher';
 import './TopBar.css';
@@ -17,7 +18,7 @@ function SaveBadge({
 }) {
   const text: Record<SaveState, string> = {
     idle: 'Saved',
-    dirty: 'Unsaved changes',
+    dirty: 'Unsaved',
     saving: 'Saving…',
     saved: 'Saved',
     error: 'Save failed',
@@ -56,17 +57,24 @@ export function TopBar({
   actions?: React.ReactNode;
 }) {
   const { source, canEdit } = useBoardStore();
+  const ws = useWorkspaces();
 
   return (
     <header className="topbar">
       <div className="topbar-titles">
-        <h1>{title}</h1>
+        <div className="topbar-breadcrumb">
+          {ws.active ? (
+            <>
+              <span className="topbar-ws-crumb">{ws.active.name}</span>
+              <span className="topbar-sep">/</span>
+            </>
+          ) : null}
+          <h1>{title}</h1>
+        </div>
         {subtitle ? <div className="topbar-sub">{subtitle}</div> : null}
       </div>
 
       <div className="topbar-right">
-        {/* Viewers keep every read-only control; the write actions are hidden
-            by the caller, so state the reason rather than leaving a gap. */}
         {canEdit ? actions : <span className="topbar-readonly">Read-only access</span>}
         {source?.capabilities.workspaces ? <WorkspaceSwitcher /> : null}
         <SaveBadge

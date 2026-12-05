@@ -3,17 +3,44 @@
   align-items: center;
   gap: 14px;
   min-height: var(--topbar-h);
-  padding: 10px 20px;
+  padding: 9px 22px;
   border-bottom: 1px solid var(--border);
-  background: var(--surface-1);
+  background: color-mix(in srgb, var(--surface-1) 84%, transparent);
+  backdrop-filter: blur(14px) saturate(140%);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
   position: sticky;
   top: 0;
   z-index: 50;
 }
 
-.topbar-titles { min-width: 0; }
+.topbar-titles {
+  min-width: 0;
+}
+
+.topbar-breadcrumb {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.topbar-ws-crumb {
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--text-faint);
+  max-width: 170px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.topbar-sep {
+  color: var(--border-strong);
+  font-size: 0.8rem;
+}
+
 .topbar-sub {
-  font-size: 0.68rem;
+  font-size: 0.67rem;
   color: var(--text-faint);
   margin-top: 1px;
 }
@@ -22,7 +49,7 @@
   margin-left: auto;
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 8px;
   flex-wrap: wrap;
 }
 
@@ -32,12 +59,13 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 0.68rem;
-  color: var(--text-faint);
+  font-size: 0.67rem;
+  font-weight: 500;
+  color: var(--text-dim);
   padding: 4px 10px;
   border-radius: var(--r-pill);
   border: 1px solid var(--border);
-  background: var(--card);
+  background: var(--surface-2);
   white-space: nowrap;
 }
 .save-dot {
@@ -48,31 +76,37 @@
 }
 
 .save-badge.idle .save-dot,
-.save-badge.saved .save-dot { background: var(--low); }
-.save-badge.dirty .save-dot { background: var(--medium); }
+.save-badge.saved .save-dot {
+  background: var(--low);
+}
+.save-badge.dirty .save-dot {
+  background: var(--medium);
+}
 .save-badge.saving .save-dot {
   background: var(--col-new);
   animation: pulse 0.9s ease-in-out infinite;
 }
 .save-badge.error {
   color: var(--high);
-  border-color: #5c2626;
-  background: #2a1717;
+  border-color: color-mix(in srgb, var(--high) 40%, transparent);
+  background: color-mix(in srgb, var(--high) 12%, transparent);
   cursor: help;
 }
-.save-badge.error .save-dot { background: var(--high); }
+.save-badge.error .save-dot {
+  background: var(--high);
+}
 
-/* A collaborator's save won; the board was replaced, not lost. Warning, not
-   failure, so it reads as informational. */
 .save-badge.conflict {
   color: var(--medium);
-  border-color: var(--medium);
+  border-color: color-mix(in srgb, var(--medium) 45%, transparent);
   cursor: help;
 }
-.save-badge.conflict .save-dot { background: var(--medium); }
+.save-badge.conflict .save-dot {
+  background: var(--medium);
+}
 
 .topbar-readonly {
-  font-size: 0.68rem;
+  font-size: 0.67rem;
   color: var(--text-faint);
   padding: 4px 10px;
   border-radius: var(--r-pill);
@@ -83,4 +117,15 @@
 @keyframes pulse {
   0%, 100% { opacity: 1; }
   50% { opacity: 0.3; }
+}
+
+@media (max-width: 640px) {
+  .topbar {
+    padding: 8px 12px;
+  }
+  .topbar-ws-crumb,
+  .topbar-sep,
+  .topbar-sub {
+    display: none;
+  }
 }
