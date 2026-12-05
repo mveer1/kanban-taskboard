@@ -111,22 +111,62 @@ export function MembersDialog() {
   };
 
   const inviteUrl = buildInviteUrl(workspace.id);
+  const canNativeShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
 
-  const copyInviteLink = () => {
-    void navigator.clipboard
-      .writeText(inviteUrl)
-      .then(() => notify('Invite link copied'))
-      .catch(() => notify('Could not copy link — copy the app URL manually', 'error'));
+  const copyInviteLink = async () => {
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(inviteUrl);
+        notify('Invite link copied');
+        return;
+      }
+    } catch {
+      /* fall through to mobile-safe execCommand fallback */
+    }
+    try {
+      const el = document.createElement('textarea');
+      el.value = inviteUrl;
+      el.setAttribute('readonly', '');
+      el.style.position = 'fixed';
+      el.style.opacity = '0';
+      document.body.appendChild(el);
+      el.focus();
+      el.select();
+      const ok = document.execCommand('copy');
+      el.remove();
+      if (ok) {
+        notify('Invite link copied');
+        return;
+      }
+    } catch {
+      /* ignore */
+    }
+    notify('Could not copy automatically — copy the invite link below', 'error');
   };
 
-  const openMailDraft = (email: string, role: MemberRole) => {
-    window.location.href = buildInviteMailto({
+  const shareInviteNative = async (email: string, role: MemberRole) => {
+    if (!canNativeShare) return;
+    try {
+      await navigator.share({
+        title: `Join “${workspace.name}” on Task Board`,
+        text: `You've been invited to join “${workspace.name}” as ${role}. Sign in with ${email} to accept:`,
+        url: inviteUrl,
+      });
+    } catch (err) {
+      // Ignore user cancellation of the native share sheet.
+      if ((err as { name?: string })?.name !== 'AbortError') {
+        void copyInviteLink();
+      }
+    }
+  };
+
+  const mailtoHref = (email: string, role: MemberRole) =>
+    buildInviteMailto({
       email,
       workspaceName: workspace.name,
       role,
       inviteUrl,
     });
-  };
 
   return (
     <Modal
@@ -200,19 +240,27 @@ export function MembersDialog() {
             <div className="members-invite-notice">
               <span>
                 Invitation saved for <strong>{lastInvited.email}</strong>. No email is sent
-                automatically — send them the invite link or compose an email now:
+                automatically — share the link or open an email draft below:
               </span>
               <div className="members-invite-notice-actions">
-                <button type="button" className="tiny" onClick={copyInviteLink}>
+                {canNativeShare ? (
+                  <button
+                    type="button"
+                    className="tiny primary"
+                    onClick={() => void shareInviteNative(lastInvited.email, lastInvited.role)}
+                  >
+                    Share invite
+                  </button>
+                ) : null}
+                <button type="button" className="tiny" onClick={() => void copyInviteLink()}>
                   Copy link
                 </button>
-                <button
-                  type="button"
-                  className="tiny primary"
-                  onClick={() => openMailDraft(lastInvited.email, lastInvited.role)}
+                <a
+                  className={`members-mailto-btn tiny${canNativeShare ? '' : ' primary'}`}
+                  href={mailtoHref(lastInvited.email, lastInvited.role)}
                 >
                   Open email draft
-                </button>
+                </a>
               </div>
             </div>
           ) : null}
@@ -229,16 +277,28 @@ export function MembersDialog() {
                 <RoleBadge role={p.role} />
                 {isOwner ? (
                   <>
-                    <button type="button" className="tiny ghost" onClick={copyInviteLink}>
-                      Copy link
-                    </button>
+                    {canNativeShare ? (
+                      <button
+                        type="button"
+                        className="tiny ghost"
+                        onClick={() => void shareInviteNative(p.email, p.role)}
+                      >
+                        Share
+                      </button>
+                    ) : null}
                     <button
                       type="button"
                       className="tiny ghost"
-                      onClick={() => openMailDraft(p.email, p.role)}
+                      onClick={() => void copyInviteLink()}
+                    >
+                      Copy link
+                    </button>
+                    <a
+                      className="members-mailto-btn tiny ghost"
+                      href={mailtoHref(p.email, p.role)}
                     >
                       Email
-                    </button>
+                    </a>
                     <button
                       className="tiny ghost"
                       disabled={busy}

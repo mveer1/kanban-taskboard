@@ -12,6 +12,7 @@ import {
   GithubAuthProvider,
   GoogleAuthProvider,
   createUserWithEmailAndPassword,
+  getRedirectResult,
   linkWithCredential,
   EmailAuthProvider,
   onAuthStateChanged,
@@ -19,6 +20,7 @@ import {
   signInAnonymously,
   signInWithEmailAndPassword,
   signInWithPopup,
+  signInWithRedirect,
   signOut,
   updateProfile,
   type AuthError,
@@ -158,8 +160,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!isFirebaseBackend) return;
+    const auth = getFirebaseAuth();
+    // Surface any error from a mobile redirect sign-in.
+    void getRedirectResult(auth).catch((err) => {
+      setError(describeAuthError(err));
+    });
     return onAuthStateChanged(
-      getFirebaseAuth(),
+      auth,
       (next) => {
         if (suppressAuthStateRef.current) return;
         setUser(next ? toAuthUser(next) : null);
@@ -204,7 +211,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       clearError: () => setError(null),
 
       signInWith: (method) =>
-        attempt(() => {
+        attempt(async () => {
           const auth = requireFirebase();
           const provider =
             method === 'google' ? new GoogleAuthProvider() : new GithubAuthProvider();
@@ -213,7 +220,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           if (method === 'google') {
             (provider as GoogleAuthProvider).setCustomParameters({ prompt: 'select_account' });
           }
-          return signInWithPopup(auth, provider);
+          try {
+            await signInWithPopup(auth, provider);
+          } catch (err) {
+            const code = (err as AuthError)?.code ?? '';
+            // Mobile Safari / in-app browsers often block or disallow popups;
+            // fall back to full-page redirect so mobile sign-in still succeeds.
+            if (
+              code === 'auth/popup-blocked' ||
+              code === 'auth/operation-not-supported-in-this-environment'
+            ) {
+              await signInWithRedirect(auth, provider);
+              return;
+            }
+            throw err;
+          }
         }),
 
       signInWithPassword: (email, password) =>
@@ -229,7 +250,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             if (name) {
               await updateProfile(created.user, { displayName: name }).catch(() => {});
             }
-            setUser(toAuthUser(created.user));
+            setUser({
+              ...toAuthUser(created.user),
+              displayName: name || created.user.displayName,
+            });
           } finally {
             suppressAuthStateRef.current = false;
           }
@@ -248,13 +272,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           if (!current?.isAnonymous) {
             throw new Error('Only a guest session can be upgraded.');
           }
-          const credential = EmailAuthProvider.credential(email.trim(), password);
-          const linked = await linkWithCredential(current, credential);
-          const name = displayName?.trim();
-          if (name) {
-            await updateProfile(linked.user, { displayName: name }).catch(() => {});
+          const name = displayName?.trim() || '';
+          suppressAuthStateRef.current = true;
+          try {
+            const credential = EmailAuthProvider.credential(email.trim(), password);
+            const linked = await linkWithCredential(current, credential);
+            if (name) {
+              await updateProfile(linked.user, { displayName: name }).catch(() => {});
+            }
+            await linked.user.reload().catch(() => {});
+            setUser({
+              ...toAuthUser(linked.user),
+              isAnonymous: false,
+              email: linked.user.email ?? email.trim(),
+              displayName: name || linked.user.displayName,
+            });
+          } finally {
+            suppressAuthStateRef.current = false;
           }
-          setUser(toAuthUser(linked.user));
         }),
 
       sendReset: (email) =>

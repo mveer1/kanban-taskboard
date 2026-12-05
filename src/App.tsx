@@ -59,27 +59,61 @@ function Splash({ message, error }: { message: string; error?: boolean }) {
 }
 
 /** Inner shell — runs only once board and settings are loaded. */
+const PENDING_INVITE_KEY = 'taskboard.pendingInvite';
+
+function readAndPersistInviteParam(): string | null {
+  const fromUrl = new URLSearchParams(window.location.search).get('invite');
+  if (fromUrl) {
+    try {
+      window.sessionStorage.setItem(PENDING_INVITE_KEY, fromUrl);
+    } catch {
+      /* ignore private-mode storage failures */
+    }
+    const url = new URL(window.location.href);
+    url.searchParams.delete('invite');
+    window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`);
+    return fromUrl;
+  }
+  try {
+    return window.sessionStorage.getItem(PENDING_INVITE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function clearPendingInvite(): void {
+  try {
+    window.sessionStorage.removeItem(PENDING_INVITE_KEY);
+  } catch {
+    /* ignore */
+  }
+}
+
 function Shell() {
   const store = useBoardStore();
   const ui = useUi();
   const ws = useWorkspaces();
+  const { user } = useAuth();
   const notify = useToast();
   const [view, setView] = useState<View>('board');
   const [invitePromptId, setInvitePromptId] = useState<string | null>(() =>
-    new URLSearchParams(window.location.search).get('invite'),
+    readAndPersistInviteParam(),
   );
   const [inviteModal, setInviteModal] = useState<PendingInvite | null>(null);
   const [inviteBusy, setInviteBusy] = useState(false);
 
   useEffect(() => {
-    if (!invitePromptId || !isFirebaseBackend) return;
-    const clearParam = () => {
-      const url = new URL(window.location.href);
-      url.searchParams.delete('invite');
-      window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`);
-    };
+    if (!invitePromptId || !isFirebaseBackend || ws.loading) return;
 
-    clearParam();
+    // If the user opened an invite link while in a guest session, keep the
+    // invite id in sessionStorage so it resolves right after they sign in.
+    if (user?.isAnonymous) {
+      notify('Sign in with your invited email to accept this workspace invitation', 'error');
+      setInvitePromptId(null);
+      return;
+    }
+
+    clearPendingInvite();
     setInvitePromptId(null);
 
     if (ws.workspaces.some((w) => w.id === invitePromptId)) {
@@ -94,7 +128,7 @@ function Shell() {
     }
 
     notify('No pending invitation found for your signed-in email', 'error');
-  }, [invitePromptId, ws, notify]);
+  }, [invitePromptId, ws, user?.isAnonymous, notify]);
 
   const board = store.board!;
   const settings = store.settings!;
@@ -283,6 +317,11 @@ export function App() {
   const { loading, loadError, board, settings } = useBoardStore();
   const auth = useAuth();
   const workspaces = useWorkspaces();
+
+  // Capture ?invite=<wid> before LoginScreen or mobile OAuth redirects strip it.
+  useEffect(() => {
+    if (isFirebaseBackend) readAndPersistInviteParam();
+  }, []);
 
   // Gate in dependency order: config, then session, then workspace, then data.
   // Each stage needs the previous one, so checking them in any other order shows

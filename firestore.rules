@@ -84,9 +84,16 @@ service cloud.firestore {
     /* ---------------- workspaces ---------------- */
 
     match /workspaces/{wid} {
-      allow get: if signedIn() && (
+      function hasOwnInvite(wid) {
+        return signedIn()
+          && callerEmail() != ''
+          && exists(/databases/$(database)/documents/workspaces/$(wid)/invites/$(callerEmail()));
+      }
+
+      allow get: if signedIn() && resource != null && (
         (resource.data.members != null && request.auth.uid in resource.data.members) ||
-        (resource.data.memberUids != null && request.auth.uid in resource.data.memberUids)
+        (resource.data.memberUids != null && request.auth.uid in resource.data.memberUids) ||
+        hasOwnInvite(wid)
       );
       allow list: if signedIn() && resource.data.memberUids != null && request.auth.uid in resource.data.memberUids;
 
@@ -120,7 +127,16 @@ service cloud.firestore {
           && exists(invitePath)
           && !(uid in resource.data.members)
           && uid in request.resource.data.members
+          && request.resource.data.members.diff(resource.data.members).affectedKeys().hasOnly([uid])
           && request.resource.data.members[uid] == get(invitePath).data.role
+          && request.resource.data.memberUids != null
+          && uid in request.resource.data.memberUids
+          && (
+            resource.data.memberUids == null || (
+              request.resource.data.memberUids.hasAll(resource.data.memberUids)
+              && request.resource.data.memberUids.size() <= resource.data.memberUids.size() + 1
+            )
+          )
           && request.resource.data.ownerUid == resource.data.ownerUid
           && request.resource.data.name == resource.data.name;
       }
@@ -131,6 +147,9 @@ service cloud.firestore {
         return isMember(wid)
           && resource.data.ownerUid != uid
           && !(uid in request.resource.data.members)
+          && request.resource.data.members.diff(resource.data.members).affectedKeys().hasOnly([uid])
+          && request.resource.data.memberUids != null
+          && !(uid in request.resource.data.memberUids)
           && request.resource.data.ownerUid == resource.data.ownerUid
           && request.resource.data.name == resource.data.name;
       }

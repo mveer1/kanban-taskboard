@@ -205,6 +205,24 @@ export function BoardProvider({ children }: { children: ReactNode }) {
     }
   }, [settings, source]);
 
+  /*
+   * Guard against stale guest placeholder profiles surviving in memory or
+   * cached Firestore docs after a guest upgrades or signs in on mobile.
+   */
+  useEffect(() => {
+    if (!user || user.isAnonymous || !sessionProfile || !settings) return;
+    if (!isGuestPlaceholderProfile(settings.profile)) return;
+    const next: Settings = {
+      ...settings,
+      profile: {
+        ...sessionProfile,
+        avatarColor: settings.profile.avatarColor || sessionProfile.avatarColor,
+      },
+    };
+    setSettings(next);
+    void source?.saveSettings(next).catch(() => {});
+  }, [user, sessionProfile, settings, source]);
+
   /* ---------------- save ---------------- */
 
   const flush = useCallback(async () => {

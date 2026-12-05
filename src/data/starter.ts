@@ -88,11 +88,11 @@ export function normalizeSettings(stored: unknown, profile: Settings['profile'])
  * rather than a user-edited or permanent account identity.
  */
 export function isGuestPlaceholderProfile(profile: Partial<Profile> | undefined): boolean {
-  return (
-    profile?.name === 'Guest' &&
-    profile?.email === 'guest session' &&
-    profile?.initials === 'G'
-  );
+  if (!profile) return true;
+  const isGuestName = !profile.name || profile.name === 'Guest';
+  const isGuestEmail = !profile.email || profile.email === 'guest session';
+  const isGuestInitials = !profile.initials || profile.initials === 'G';
+  return isGuestName && isGuestEmail && isGuestInitials;
 }
 
 /** Two-letter monogram from a display name or email. */

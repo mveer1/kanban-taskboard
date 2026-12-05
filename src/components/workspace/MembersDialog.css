@@ -51,6 +51,38 @@
   gap: 6px;
 }
 
+.members-mailto-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--surface-1);
+  color: var(--text);
+  font-size: 0.68rem;
+  font-weight: 500;
+  padding: 4px 9px;
+  cursor: pointer;
+}
+
+.members-mailto-btn.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--bg);
+}
+
+.members-mailto-btn.ghost {
+  background: transparent;
+  border-color: transparent;
+  color: var(--text-dim);
+}
+
+.members-mailto-btn:hover {
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+
 /* ---------- lists ---------- */
 
 .members-list {

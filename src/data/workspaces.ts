@@ -306,6 +306,12 @@ export async function acceptInvite(
       if (!ws.exists()) throw new DataError('That workspace no longer exists.', 'not-found');
       const current = ws.data() as WorkspaceDoc;
 
+      // If the user is already a member, just consume the stale invite.
+      if (current.members?.[user.uid]) {
+        tx.delete(inviteRef);
+        return;
+      }
+
       tx.update(wsRef, {
         [`members.${user.uid}`]: role,
         memberUids: [...new Set([...(current.memberUids ?? []), user.uid])],

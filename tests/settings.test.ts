@@ -111,6 +111,13 @@ describe('isGuestPlaceholderProfile', () => {
         avatarColor: '#6ee7b7',
       }),
     ).toBe(true);
+    expect(
+      isGuestPlaceholderProfile({
+        name: 'Guest',
+        email: '',
+        initials: 'G',
+      }),
+    ).toBe(true);
   });
 
   it('does not treat a customized or signed-in profile as a guest placeholder', () => {
